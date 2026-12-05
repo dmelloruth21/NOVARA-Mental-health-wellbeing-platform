@@ -1,0 +1,281 @@
+/* ============================================================
+   Elora — Auth Page
+   Exact 50/50 split · Left: content · Right: video only
+   Dark theme · #1f2128 family
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
+
+/* ── Wrapper ──────────────────────────────────────────────── */
+.auth-wrapper {
+  display: flex;
+  min-height: 100vh;
+  font-family: 'Outfit', sans-serif;
+  overflow: hidden;
+  position: relative;
+  background: #1f2128;
+}
+
+/* ── Full-page video sits behind BOTH panels ──────────────── */
+.auth-video {
+  position: fixed;
+  inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  filter: blur(3px) brightness(0.45) saturate(1.2);
+  transform: scale(1.05);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.auth-video-overlay {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(15,17,22,0.72) 0%,    /* darker on the left so text is readable */
+    rgba(15,17,22,0.35) 50%,
+    rgba(15,17,22,0.20) 100%
+  );
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ══════════════════════════════════════════════════════════
+   LEFT PANEL — exactly 50% of viewport, transparent bg
+══════════════════════════════════════════════════════════ */
+.auth-left {
+  position: relative;
+  flex: 0 0 50%;
+  width: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 72px;
+  overflow: hidden;
+  /* fully transparent — video shows through */
+  background: transparent;
+  z-index: 2;
+}
+
+/* Ambient green blobs */
+.auth-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(100px);
+  pointer-events: none;
+  z-index: 0;
+}
+.auth-blob--1 {
+  width: 440px; height: 440px;
+  background: radial-gradient(circle, rgba(46,125,50,0.18) 0%, transparent 70%);
+  top: -120px; left: -140px;
+  animation: authBlob1 20s ease-in-out infinite;
+}
+.auth-blob--2 {
+  width: 320px; height: 320px;
+  background: radial-gradient(circle, rgba(76,175,80,0.12) 0%, transparent 70%);
+  bottom: -80px; right: -60px;
+  animation: authBlob2 24s ease-in-out infinite;
+}
+@keyframes authBlob1 {
+  0%,100% { transform: translate(0,0) scale(1); }
+  50%      { transform: translate(50px,40px) scale(1.1); }
+}
+@keyframes authBlob2 {
+  0%,100% { transform: translate(0,0) scale(1); }
+  50%      { transform: translate(-40px,-30px) scale(1.08); }
+}
+
+/* Content column — no box, no card, no background */
+.auth-left-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  /* max-width keeps text from stretching too wide on big screens */
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  animation: authReveal 0.8s cubic-bezier(0.16,1,0.3,1) forwards;
+}
+@keyframes authReveal {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Logo ─────────────────────────────────────────────────── */
+.auth-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.auth-logo-img {
+  /* bigger mascot */
+  width: 52px; height: 52px;
+  object-fit: contain;
+}
+.auth-logo-text {
+  /* bigger "Elora" text */
+  font-size: 2rem;
+  font-weight: 900;
+  color: #e8edf0;
+  letter-spacing: -0.5px;
+}
+
+/* ── Headline ─────────────────────────────────────────────── */
+.auth-headline-block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.auth-headline {
+  /* bigger main heading */
+  font-size: 4rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.1;
+  letter-spacing: -1.5px;
+  margin: 0;
+}
+.auth-headline-accent {
+  background: linear-gradient(to right, #81c784, #4caf50);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.auth-subheadline {
+  /* bigger subtitle */
+  font-size: 1.25rem;
+  font-weight: 400;
+  color: rgba(232,237,240,0.75);
+  line-height: 1.65;
+  margin: 0;
+}
+
+/* ── Trust badges — outline SVG icons, no coloured emojis ── */
+.auth-badges {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.auth-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  /* bigger badge text */
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgba(232,237,240,0.80);
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 24px;
+  padding: 8px 16px;
+  white-space: nowrap;
+}
+/* SVG icon inside badge — inherits white colour */
+.auth-badge svg {
+  width: 16px; height: 16px;
+  stroke: rgba(232,237,240,0.80);
+  flex-shrink: 0;
+}
+
+/* ── Buttons — both ghost white-border ───────────────────── */
+.auth-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  /* bigger button padding + text */
+  padding: 19px 32px;
+  border-radius: 50px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+  position: relative;
+  overflow: hidden;
+}
+.auth-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Single unified ghost style for both buttons */
+.auth-btn--ghost {
+  background: transparent;
+  color: #ffffff;
+  border: 2px solid rgba(255,255,255,0.65);
+}
+.auth-btn--ghost:hover:not(:disabled) {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.90);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(255,255,255,0.08);
+}
+
+/* Google icon */
+.auth-google-icon {
+  width: 22px; height: 22px;
+  flex-shrink: 0;
+}
+
+/* Spinner */
+.auth-spinner {
+  width: 22px; height: 22px;
+  border: 2.5px solid rgba(255,255,255,0.2);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spinBtn 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spinBtn { to { transform: rotate(360deg); } }
+
+/* Error */
+.auth-error {
+  font-size: 0.95rem;
+  color: #ef9a9a;
+  text-align: center;
+  margin: 0;
+}
+
+/* Privacy line */
+.auth-privacy {
+  font-size: 0.95rem;
+  color: rgba(232,237,240,0.40);
+  text-align: center;
+  margin: 4px 0 0;
+  letter-spacing: 0.2px;
+}
+
+/* ══════════════════════════════════════════════════════════
+   RIGHT PANEL — exactly 50% · transparent, video shows through
+══════════════════════════════════════════════════════════ */
+.auth-right {
+  flex: 0 0 50%;
+  width: 50%;
+  position: relative;
+  z-index: 2;
+  /* transparent — the global video fills this half too */
+  background: transparent;
+}
+
+/* ── Responsive ───────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .auth-wrapper { flex-direction: column; }
+  .auth-right   { display: none; }
+  .auth-left {
+    flex: none;
+    width: 100%;
+    padding: 48px 24px;
+    min-height: 100vh;
+  }
+  .auth-headline   { font-size: 2.8rem; }
+  .auth-subheadline { font-size: 1.1rem; }
+  .auth-left-content { max-width: 100%; }
+}

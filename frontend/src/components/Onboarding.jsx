@@ -1,9 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './Onboarding.css';
 
-export default function Onboarding({ authToken }) {
+export default function Onboarding({ authToken, currentUser }) {
   const navigate = useNavigate();
+
+  // ── Skip onboarding if already completed ──────────────────
+  useEffect(() => {
+    if (!authToken) return;
+    fetch('/api/user/profile', {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+      .then((r) => r.ok ? r.json() : null)
+      .then((user) => {
+        if (user && user.onboarding_completed) {
+          navigate('/dashboard', { replace: true });
+        }
+      })
+      .catch(() => {}); // fail silently — stay on onboarding
+  }, [authToken, navigate]);
   
   // Basic user profile info (Step 0)
   const [nickname, setNickname] = useState('');
@@ -130,20 +145,34 @@ export default function Onboarding({ authToken }) {
   };
 
   const submitOnboarding = async () => {
-    // Formulate payload
     const payload = {
-      nickname: nickname,
-      gender: gender,
-      answers: answers,
-      onboarding_completed: true
+      nickname,
+      gender,
+      answers,
+      onboarding_completed: true,
     };
 
-    // Simulate analysis screen delay for premium feel (1.5 seconds)
-    setTimeout(() => {
-      // UI-First Mode: Directly navigate to dashboard and save mock state
-      localStorage.setItem('mockProfile', JSON.stringify(payload));
-      navigate('/dashboard');
-    }, 2000);
+    // Always save to localStorage for offline/mock mode
+    localStorage.setItem('mockProfile', JSON.stringify(payload));
+
+    // If we have a real auth token, persist to the backend too
+    if (authToken) {
+      try {
+        await fetch('/api/user/onboarding', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify(payload),
+        });
+      } catch (e) {
+        console.error('Failed to save onboarding to backend:', e);
+      }
+    }
+
+    // Brief analysis screen then redirect
+    setTimeout(() => navigate('/dashboard'), 2000);
   };
 
   // Determine page state style wrapper based on selection
@@ -160,7 +189,10 @@ export default function Onboarding({ authToken }) {
         {currentStep === 0 && (
           <div>
             <div className="onboarding-header">
-              <h2 className="question-number">Hello there! 👋</h2>
+              <div className="ob-hello-row">
+                <img src="/mascot-transparent.png" alt="Elora" className="ob-hello-mascot" />
+                <h2 className="question-number">Hello there!</h2>
+              </div>
               <h1 className="question-text">We'd love to know you a little better before we begin</h1>
             </div>
             

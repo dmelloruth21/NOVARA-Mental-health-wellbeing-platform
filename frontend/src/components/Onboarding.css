@@ -1,49 +1,29 @@
-/* ============================================
-   Elora — Onboarding Questionnaire Styling
-   Aesthetics: Solid Colors · Modern & Empathetic
-   ============================================ */
+/* ============================================================
+   Elora — Onboarding Page · Dark Theme
+   Matches Welcome / Auth / Dashboard (#1f2128 family)
+   ============================================================ */
 
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
 
+/* ── Colour tokens ──────────────────────────────────────── */
 :root {
-  --color-bg-base: #f7f9f6;
-  --color-card-bg: #ffffff;
-  --color-text-title: #1a2a1a;
-  --color-text-body: #4a5a4a;
-  --color-border: #e2e9e2;
-  
-  /* Dynamic Choice Accent Colors */
-  --accent-color: #4a6c4a;
-  --accent-color-hover: #3d583d;
-  --accent-bg: #f1f6f1;
-  --accent-border: #ccdccd;
+  --ob-bg:          #1f2128;
+  --ob-surface:     #25282f;
+  --ob-raised:      #2c2f38;
+  --ob-border:      rgba(255, 255, 255, 0.08);
+  --ob-green:       #4caf50;
+  --ob-green-dark:  #2e7d32;
+  --ob-green-glow:  rgba(76, 175, 80, 0.18);
+  --ob-green-border:rgba(76, 175, 80, 0.30);
+  --ob-text:        #e8edf0;
+  --ob-text-sub:    #9aa5b1;
+  --ob-text-muted:  #5c6470;
+  --ob-red:         #ef5350;
+  --ob-red-bg:      rgba(239, 83, 80, 0.12);
+  --ob-red-border:  rgba(239, 83, 80, 0.35);
 }
 
-/* Color shifting classes applied dynamically based on answers */
-.onboarding-page.state-neutral {
-  --accent-color: #4a6c4a;
-  --accent-color-hover: #3b543b;
-  --accent-bg: #f4f7f4;
-  --accent-border: #ccdccb;
-  background-color: #f5f7f3;
-}
-
-.onboarding-page.state-yes {
-  --accent-color: #2e7d32;
-  --accent-color-hover: #1b5e20;
-  --accent-bg: #e8f5e9;
-  --accent-border: #a5d6a7;
-  background-color: #ecf7ed;
-}
-
-.onboarding-page.state-no {
-  --accent-color: #d84315;
-  --accent-color-hover: #bf360c;
-  --accent-bg: #fbe9e7;
-  --accent-border: #ffab91;
-  background-color: #fdf2f0;
-}
-
+/* ── Page wrapper ───────────────────────────────────────── */
 .onboarding-page {
   min-height: 100vh;
   display: flex;
@@ -51,92 +31,132 @@
   align-items: center;
   padding: 40px 24px;
   font-family: 'Outfit', sans-serif;
-  transition: background-color 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* Solid card with premium drop shadow (No Glassmorphism) */
-.onboarding-card {
-  width: 100%;
-  max-width: 600px;
-  background: var(--color-card-bg);
-  border: 2px solid var(--accent-border);
-  border-radius: 32px;
-  padding: 48px 40px;
-  box-shadow: 
-    0 4px 6px -1px rgba(0, 0, 0, 0.01),
-    0 20px 40px -8px rgba(0, 0, 0, 0.04),
-    0 35px 80px -15px rgba(0, 0, 0, 0.03);
-  text-align: center;
   position: relative;
-  transition: border-color 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-  animation: cardFadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  overflow: hidden;
+  background: var(--ob-bg);
+  transition: background 0.5s ease;
 }
 
-@keyframes cardFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* override global index.css body bg on this page */
+body:has(.onboarding-page) {
+  background: var(--ob-bg) !important;
 }
 
-/* Header & Progress */
-.onboarding-header {
-  margin-bottom: 32px;
+/* ── Ambient green blobs ────────────────────────────────── */
+.onboarding-page::before,
+.onboarding-page::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(100px);
+  pointer-events: none;
+  z-index: 0;
 }
+.onboarding-page::before {
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, rgba(46,125,50,0.16) 0%, transparent 70%);
+  top: -150px; left: -150px;
+}
+.onboarding-page::after {
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(76,175,80,0.10) 0%, transparent 70%);
+  bottom: -100px; right: -100px;
+}
+
+/* Dynamic bg tint when user answers yes/no */
+.onboarding-page.state-yes  { background: #1e2520; }
+.onboarding-page.state-no   { background: #221e1e; }
+.onboarding-page.state-neutral { background: var(--ob-bg); }
+
+/* ── Card ───────────────────────────────────────────────── */
+.onboarding-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 580px;
+  background: var(--ob-surface);
+  /* thick white border on the main card */
+  border: 3px solid rgba(255, 255, 255, 0.80);
+  border-radius: 32px;
+  padding: 48px 44px;
+  box-shadow: 0 24px 60px -16px rgba(0,0,0,0.5);
+  text-align: center;
+  animation: obCardIn 0.6s cubic-bezier(0.16,1,0.3,1) forwards;
+}
+@keyframes obCardIn {
+  from { opacity: 0; transform: translateY(24px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ── Progress header ────────────────────────────────────── */
+.onboarding-header { margin-bottom: 28px; }
 
 .onboarding-progress-container {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
-
 .onboarding-progress-label {
   font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--accent-color);
-  transition: color 0.4s ease;
+  font-weight: 700;
+  color: var(--ob-green);
+  letter-spacing: 0.3px;
 }
-
 .onboarding-progress-bar-bg {
   width: 100%;
-  height: 6px;
-  background: #e9ebe6;
+  height: 5px;
+  background: var(--ob-raised);
   border-radius: 100px;
   overflow: hidden;
 }
-
 .onboarding-progress-bar-fill {
   height: 100%;
-  background: var(--accent-color);
+  background: linear-gradient(to right, var(--ob-green-dark), var(--ob-green));
   border-radius: 100px;
-  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.4s ease;
+  transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
 }
 
-/* Question Layout */
+/* ── Question text ──────────────────────────────────────── */
 .question-number {
-  font-size: 0.95rem;
+  font-size: 1.15rem;
   font-weight: 700;
-  color: var(--accent-color);
+  color: var(--ob-green);
   text-transform: uppercase;
-  letter-spacing: 1px;
-  margin-bottom: 8px;
-  transition: color 0.4s ease;
+  letter-spacing: 1.5px;
+  margin-bottom: 10px;
 }
 
+/* Hello there row — mascot + label side by side */
+.ob-hello-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.ob-hello-mascot {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  /* subtle float animation matching the rest of the site */
+  animation: obMascotFloat 3s ease-in-out infinite;
+}
+@keyframes obMascotFloat {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-5px); }
+}
+/* When inside the hello row, remove bottom margin from question-number */
+.ob-hello-row .question-number { margin-bottom: 0; }
 .question-text {
-  font-size: 1.65rem;
+  font-size: 1.6rem;
   font-weight: 800;
-  color: var(--color-text-title);
+  color: var(--ob-text);
   line-height: 1.35;
-  margin-bottom: 36px;
+  margin-bottom: 32px;
 }
 
-/* Input Fields (Name/Gender) */
+/* ── Step 0 — form inputs ───────────────────────────────── */
 .form-input-container {
   display: flex;
   flex-direction: column;
@@ -144,44 +164,50 @@
   margin-bottom: 32px;
   text-align: left;
 }
-
 .form-field {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-
 .form-field label {
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--color-text-title);
+  color: var(--ob-text);
 }
-
-.form-field input, .form-field select {
-  padding: 16px 20px;
+.form-field input,
+.form-field select {
+  padding: 15px 20px;
   border-radius: 16px;
-  border: 2px solid var(--color-border);
-  background: #ffffff;
+  /* thick white border on input fields */
+  border: 3px solid rgba(255, 255, 255, 0.60);
+  background: var(--ob-raised);
   font-family: 'Outfit', sans-serif;
   font-size: 1rem;
-  color: var(--color-text-title);
+  color: var(--ob-text);
   outline: none;
   transition: all 0.3s ease;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239aa5b1' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 18px center;
+}
+.form-field input::placeholder { color: var(--ob-text-muted); }
+.form-field select option { background: var(--ob-raised); color: var(--ob-text); }
+
+.form-field input:focus,
+.form-field select:focus {
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08);
 }
 
-.form-field input:focus, .form-field select:focus {
-  border-color: var(--accent-color);
-  box-shadow: 0 0 0 4px var(--accent-bg);
-}
-
-/* Big Yes / No Choice Buttons */
+/* ── Yes / No buttons ───────────────────────────────────── */
 .choices-container {
   display: flex;
   gap: 20px;
   justify-content: center;
   margin-bottom: 16px;
 }
-
 .choice-btn {
   flex: 1;
   max-width: 180px;
@@ -191,150 +217,132 @@
   font-weight: 800;
   border-radius: 20px;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: all 0.35s cubic-bezier(0.2,0.8,0.2,1);
+  border: 2px solid transparent;
 }
-
+/* Yes */
 .choice-btn--yes {
-  background: #f1f8f1;
-  border: 2px solid #ccdccb;
-  color: #2e7d32;
+  background: var(--ob-green-glow);
+  border-color: var(--ob-green-border);
+  color: #81c784;
 }
-
-.choice-btn--yes:hover, .choice-btn--yes.active {
-  background: #2e7d32;
-  border-color: #2e7d32;
+.choice-btn--yes:hover,
+.choice-btn--yes.active {
+  background: var(--ob-green);
+  border-color: var(--ob-green);
   color: #ffffff;
   transform: translateY(-4px);
-  box-shadow: 0 12px 24px -8px rgba(46, 125, 50, 0.4);
+  box-shadow: 0 12px 28px -8px rgba(76,175,80,0.45);
 }
-
+/* No */
 .choice-btn--no {
-  background: #fdf3f0;
-  border: 2px solid #ffdbd0;
-  color: #d84315;
+  background: var(--ob-red-bg);
+  border-color: var(--ob-red-border);
+  color: #ef9a9a;
 }
-
-.choice-btn--no:hover, .choice-btn--no.active {
-  background: #d84315;
-  border-color: #d84315;
+.choice-btn--no:hover,
+.choice-btn--no.active {
+  background: var(--ob-red);
+  border-color: var(--ob-red);
   color: #ffffff;
   transform: translateY(-4px);
-  box-shadow: 0 12px 24px -8px rgba(216, 67, 21, 0.4);
+  box-shadow: 0 12px 28px -8px rgba(239,83,80,0.4);
 }
 
-.choice-icon {
-  font-size: 1.6rem;
-}
-
-/* Bothered Follow-up Panel */
+/* ── Bother follow-up panel ─────────────────────────────── */
 .bothered-panel {
-  margin-top: 32px;
-  padding-top: 28px;
-  border-top: 2px dashed var(--accent-border);
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px dashed var(--ob-border);
   text-align: left;
-  animation: panelSlideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: obSlideDown 0.4s cubic-bezier(0.16,1,0.3,1) forwards;
 }
-
-@keyframes panelSlideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@keyframes obSlideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-
 .bothered-title {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  color: var(--color-text-title);
-  margin-bottom: 16px;
+  color: var(--ob-text);
+  margin-bottom: 14px;
   text-align: center;
 }
-
 .bothered-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
 }
-
 .bothered-btn {
-  padding: 14px 16px;
+  padding: 13px 16px;
   font-family: 'Outfit', sans-serif;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 600;
-  background: #ffffff;
-  border: 2px solid var(--color-border);
+  background: var(--ob-raised);
+  border: 1.5px solid var(--ob-border);
   border-radius: 14px;
-  color: var(--color-text-body);
+  color: var(--ob-text-sub);
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
   text-align: center;
 }
-
-.bothered-btn:hover, .bothered-btn.active {
-  background: var(--accent-color);
-  border-color: var(--accent-color);
+.bothered-btn:hover,
+.bothered-btn.active {
+  background: var(--ob-green);
+  border-color: var(--ob-green);
   color: #ffffff;
   transform: translateY(-2px);
-  box-shadow: 0 8px 16px -6px rgba(0,0,0,0.1);
+  box-shadow: 0 6px 16px -4px rgba(76,175,80,0.35);
 }
 
-/* Bottom Controls */
+/* ── Navigation controls ────────────────────────────────── */
 .navigation-controls {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 40px;
+  margin-top: 36px;
 }
-
 .btn-nav {
-  padding: 12px 24px;
+  padding: 12px 26px;
   font-family: 'Outfit', sans-serif;
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   font-weight: 700;
-  border-radius: 14px;
+  border-radius: 50px;
   cursor: pointer;
   transition: all 0.3s ease;
 }
-
 .btn-nav--back {
   background: transparent;
-  border: 2px solid var(--color-border);
-  color: var(--color-text-body);
+  border: 1.5px solid var(--ob-border);
+  color: var(--ob-text-sub);
 }
-
 .btn-nav--back:hover {
-  background: #f1f2f0;
-  color: var(--color-text-title);
+  background: var(--ob-raised);
+  color: var(--ob-text);
+  border-color: rgba(255,255,255,0.18);
 }
-
 .btn-nav--next {
-  background: var(--accent-color);
-  border: none;
+  background: transparent;
+  /* thick white border on Continue / Next button */
+  border: 3px solid rgba(255, 255, 255, 0.80);
   color: #ffffff;
-  box-shadow: 0 8px 20px -6px rgba(0,0,0,0.15);
+  box-shadow: none;
 }
-
 .btn-nav--next:hover:not(:disabled) {
-  background: var(--accent-color-hover);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.95);
   transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(255,255,255,0.08);
 }
-
 .btn-nav--next:disabled {
-  background: #e2e9e2;
-  color: #a0b0a0;
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--ob-text-muted);
   cursor: not-allowed;
   box-shadow: none;
 }
 
-/* Analyzing State / Loader */
+/* ── Analysing loader ───────────────────────────────────── */
 .analyzing-container {
   display: flex;
   flex-direction: column;
@@ -343,29 +351,24 @@
   padding: 40px 0;
   gap: 24px;
 }
-
 .analyzing-spinner {
-  width: 64px;
-  height: 64px;
-  border: 6px solid #e8f5e9;
-  border-top-color: #2e7d32;
+  width: 60px; height: 60px;
+  border: 5px solid var(--ob-raised);
+  border-top-color: var(--ob-green);
   border-radius: 50%;
-  animation: spinnerRotate 1s linear infinite;
+  animation: obSpin 0.9s linear infinite;
 }
-
-@keyframes spinnerRotate {
-  to { transform: rotate(360deg); }
-}
+@keyframes obSpin { to { transform: rotate(360deg); } }
 
 .analyzing-title {
   font-size: 1.5rem;
   font-weight: 800;
-  color: #1a2a1a;
+  color: var(--ob-text);
 }
-
 .analyzing-subtitle {
-  font-size: 1rem;
-  color: #6b7c6b;
+  font-size: 0.98rem;
+  color: var(--ob-text-sub);
   max-width: 320px;
-  line-height: 1.5;
+  line-height: 1.6;
+  text-align: center;
 }

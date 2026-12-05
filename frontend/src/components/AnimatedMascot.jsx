@@ -33,9 +33,20 @@ function useTypewriter(text, speed = 45, startDelay = 600) {
   return { displayed, done };
 }
 
-export default function AnimatedMascot() {
+/**
+ * AnimatedMascot
+ *
+ * Props:
+ *   showBubble  {boolean} – show the typewriter speech bubble (default: true)
+ *   showWaveEmoji {boolean} – show the floating 👋 emoji overlay (default: true)
+ *   size        {number}  – mascot image size in px (default: 140)
+ */
+export default function AnimatedMascot({
+  showBubble = true,
+  showWaveEmoji = true,
+  size = 140,
+}) {
   const [lineIndex, setLineIndex] = useState(0);
-  const [showBubble, setShowBubble] = useState(true);
 
   const currentLine = GREETING_LINES[lineIndex];
   const { displayed, done } = useTypewriter(currentLine, 48, lineIndex === 0 ? 800 : 300);
@@ -50,7 +61,7 @@ export default function AnimatedMascot() {
 
   return (
     <div className="animated-mascot-wrapper">
-      {/* Speech bubble */}
+      {/* Speech bubble — hidden on dashboard */}
       <AnimatePresence>
         {showBubble && (
           <motion.div
@@ -67,21 +78,23 @@ export default function AnimatedMascot() {
         )}
       </AnimatePresence>
 
-      {/* Mascot image with entrance + continuous float */}
+      {/* Mascot image with entrance + continuous bounce */}
       <motion.div
         className="mascot-float-container"
+        style={{ width: size + 20, height: size + 20 }}
         initial={{ opacity: 0, y: 40, scale: 0.85 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: 'spring', stiffness: 200, damping: 18, duration: 0.8 }}
       >
-        {/* Waving hand overlay */}
-        <div className="wave-hand">👋</div>
+        {/* Wave-hand emoji overlay — hidden on dashboard */}
+        {showWaveEmoji && <div className="wave-hand">👋</div>}
 
-        {/* The mascot image — floats gently */}
+        {/* Mascot — bounces on feet */}
         <motion.img
           src="/mascot-transparent.png"
           alt="Elora mascot"
           className="mascot-anim-img"
+          style={{ width: size, height: size }}
           animate={{ y: [0, -10, 0] }}
           transition={{
             duration: 3.2,

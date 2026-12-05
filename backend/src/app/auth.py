@@ -12,6 +12,10 @@ from pathlib import Path
 root_env = Path(__file__).resolve().parents[3] / ".env"
 load_dotenv(dotenv_path=root_env)
 
+# Development auth bypass — set DEV_AUTH_BYPASS=true in .env for local dev/tests only.
+# In production this MUST be false (the default) so the dummy-dev-token is rejected.
+DEV_AUTH_BYPASS = os.getenv("DEV_AUTH_BYPASS", "false").lower() == "true"
+
 firebase_cred_path = os.getenv("FIREBASE_CREDENTIALS_PATH")
 firebase_cred_json = os.getenv("FIREBASE_CREDENTIALS_JSON")
 
@@ -63,14 +67,15 @@ def get_current_user(
     # Check if Firebase is initialized
     is_configured = firebase_admin._apps or (firebase_cred_path and os.path.exists(firebase_cred_path))
     
-    # Development bypass if no Firebase configured
+    # Development bypass — only when explicitly enabled via DEV_AUTH_BYPASS env var
+    if DEV_AUTH_BYPASS and token == "dummy-dev-token":
+        uid = "dev-user-123"
+        user = vector_db.get_user_profile(uid)
+        if not user:
+            user = vector_db.save_user_profile(uid, {"email": "dev@example.com", "name": "Dev User"})
+        return user
+
     if not is_configured:
-        if token == "dummy-dev-token":
-            uid = "dev-user-123"
-            user = vector_db.get_user_profile(uid)
-            if not user:
-                user = vector_db.save_user_profile(uid, {"email": "dev@example.com", "name": "Dev User"})
-            return user
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials (Firebase not configured on server)",
@@ -106,9 +111,11 @@ def get_authenticated_user(
     token = credentials.credentials
     is_configured = bool(firebase_admin._apps) or bool(firebase_cred_path and os.path.exists(firebase_cred_path))
 
-    if not is_configured or token == "dummy-dev-token":
-        if token == "dummy-dev-token":
-            return {"uid": "dev-user-123", "email": "dev@example.com", "name": "Dev User"}
+    # Development bypass — only when explicitly enabled via DEV_AUTH_BYPASS env var
+    if DEV_AUTH_BYPASS and token == "dummy-dev-token":
+        return {"uid": "dev-user-123", "email": "dev@example.com", "name": "Dev User"}
+
+    if not is_configured:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials (Firebase not configured on server)",
@@ -122,8 +129,6 @@ def get_authenticated_user(
             "name": decoded_token.get("name", "Anonymous"),
         }
     except Exception as e:
-        if token == "dummy-dev-token":
-            return {"uid": "dev-user-123", "email": "dev@example.com", "name": "Dev User"}
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=f"Invalid authentication credentials: {str(e)}",

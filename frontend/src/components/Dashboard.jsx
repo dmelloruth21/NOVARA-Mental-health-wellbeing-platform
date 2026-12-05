@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import AnimatedMascot from './AnimatedMascot';
 import './Dashboard.css';
 
 // Custom hook for scroll-triggered fade-in animations
@@ -176,7 +177,7 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
       {/* ──────── Sticky Nav Bar ──────── */}
       <nav className={`hub-navbar ${scrolled ? 'scrolled' : ''}`}>
         <div className="hub-logo">
-          <img src="/mascot.png" alt="Elora mascot" className="hub-logo-icon-img" />
+          <img src="/mascot-transparent.png" alt="Elora mascot" className="hub-logo-icon-img" />
           <span className="hub-logo-text">Elora</span>
         </div>
 
@@ -227,7 +228,7 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
           <h2 className="hero-subtitle">Your AI Companion for Mental & Emotional Health</h2>
 
           <div className="hero-mascot-container">
-            <img src="/mascot.png" alt="Elora mascot waving hello" className="hero-mascot-img" />
+            <AnimatedMascot showBubble={false} showWaveEmoji={false} size={240} />
           </div>
 
           <button className="hero-cta-btn" onClick={() => navigate('/chat?tab=chat')}>
