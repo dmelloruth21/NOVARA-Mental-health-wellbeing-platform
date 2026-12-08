@@ -8,7 +8,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/chat': {
-        target: 'http://127.0.0.1:8000',
+        target: 'http://127.0.0.1:8001',
         changeOrigin: true,
         // Only proxy POST requests (AI chat API calls)
         // GET requests are React Router navigations — let Vite handle them
@@ -17,7 +17,7 @@ export default defineConfig({
         },
       },
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        target: 'http://127.0.0.1:8001',
         changeOrigin: true,
       },
     },

@@ -145,7 +145,7 @@ body:has(.hub-wrapper) {
 }
 
 .section-label {
-  font-size: 0.85rem;
+  font-size: 1.1rem;
   font-weight: 700;
   letter-spacing: 2px;
   text-transform: uppercase;
@@ -161,7 +161,7 @@ body:has(.hub-wrapper) {
   line-height: 1.2;
 }
 .section-sub {
-  font-size: 1.1rem;
+  font-size: 1.4rem;
   color: var(--text-secondary);
   text-align: center;
   margin-bottom: 56px;
@@ -280,7 +280,7 @@ body:has(.hub-wrapper) {
 }
 
 .hero-tagline {
-  font-size: 1.05rem;
+  font-size: 1.5rem;
   color: var(--text-secondary);
   line-height: 1.7;
   max-width: 560px;
@@ -301,6 +301,7 @@ body:has(.hub-wrapper) {
 }
 .hero-stat { text-align: center; padding: 0 28px; }
 .stat-num { display: block; font-size: 1.8rem; font-weight: 900; color: var(--accent-primary); }
+.stat-num.stat-icon { display: flex; justify-content: center; align-items: center; height: 2.4rem; color: var(--accent-primary); }
 .stat-label { display: block; font-size: 0.85rem; color: var(--text-secondary); font-weight: 500; margin-top: 4px; }
 .hero-stat-divider { width: 1px; background: var(--border-subtle); margin: 0; }
 
@@ -615,17 +616,33 @@ body:has(.hub-wrapper) {
 /* ── Blogs Section ───────────────────────────────────────── */
 .section-blogs {
   background: var(--bg-base);
-  padding: 80px 24px;
+  padding: 80px 0;
   border-top: 1px solid var(--border-subtle);
 }
 .blogs-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 32px;
-  max-width: 1040px;
-  margin: 40px auto 0 auto;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  max-width: 100%;
+  width: 100%;
+  padding: 0 24px;
+  margin: 40px 0 0 0;
+  box-sizing: border-box;
 }
-@media (max-width: 800px) { .blogs-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .blogs-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 700px)  { .blogs-grid { grid-template-columns: 1fr; } }
+
+.section-blogs .reveal-wrapper {
+  align-items: center;
+  width: 100%;
+}
+
+.section-blogs .section-label,
+.section-blogs .section-title,
+.section-blogs .section-sub {
+  text-align: center;
+  width: 100%;
+}
 
 .blog-card {
   background: var(--bg-surface);
@@ -875,4 +892,128 @@ body:has(.hub-wrapper) {
 .hub-footer-tagline {
   font-size: 0.9rem;
   color: var(--text-muted);
+}
+
+/* -- Profile Menu ----------------------------------------- */
+.profile-menu-wrapper {
+  position: relative;
+}
+
+.profile-trigger-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.profile-avatar-dot {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.profile-btn-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-chevron {
+  font-size: 0.8rem;
+  transition: transform 0.2s ease;
+  display: inline-block;
+}
+
+.profile-chevron.open {
+  transform: rotate(180deg);
+}
+
+.profile-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 220px;
+  background: #ffffff;
+  border: 1px solid #d8eedb;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(60, 120, 70, 0.14);
+  overflow: hidden;
+  z-index: 1000;
+  animation: dropdownFadeIn 0.18s ease;
+}
+
+@keyframes dropdownFadeIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.profile-dropdown-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  background: #f4faf4;
+}
+
+.profile-dropdown-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent-dark, #2e7d32);
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: 'Outfit', sans-serif;
+}
+
+.profile-dropdown-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.profile-dropdown-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1b4d1e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: 'Outfit', sans-serif;
+}
+
+.profile-dropdown-gender {
+  font-size: 0.8rem;
+  color: #5a7f5c;
+  font-family: 'Outfit', sans-serif;
+}
+
+.profile-dropdown-divider {
+  height: 1px;
+  background: #d8eedb;
+  margin: 0;
+}
+
+.profile-dropdown-logout {
+  display: block;
+  width: 100%;
+  padding: 13px 18px;
+  text-align: left;
+  background: none;
+  border: none;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #c0392b;
+  cursor: pointer;
+  font-family: 'Outfit', sans-serif;
+  transition: background 0.15s ease;
+}
+
+.profile-dropdown-logout:hover {
+  background: #fff0ee;
 }

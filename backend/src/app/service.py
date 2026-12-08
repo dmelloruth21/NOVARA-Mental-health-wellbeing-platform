@@ -11,7 +11,7 @@ Orchestrates the full query-time RAG pipeline:
   5. Prompt assembly                →  prompt_builder.py
   6. LLM generation                 →  huggingface_hub InferenceClient
   7. Post-generation safety check   →  safety.py
-  8. Logging                        →  app/logging.py
+  8. Logging                        →  app/rag_logging.py
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ import chromadb
 from dotenv import load_dotenv
 from huggingface_hub import InferenceClient
 
-from src.app import logging as app_logging
+from src.app import rag_logging as app_logging
 from src.rag import retriever, prompt_builder, router, safety, memory_extractor
 from src.rag.embeddings import get_embedding_function
 from src.app import vector_db as app_vector_db

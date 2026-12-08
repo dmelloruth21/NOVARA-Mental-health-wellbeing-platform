@@ -27,10 +27,10 @@ if not firebase_admin._apps:
             cred_dict = json.loads(firebase_cred_json)
             cred = credentials.Certificate(cred_dict)
             firebase_admin.initialize_app(cred)
-            print("🔐 Initialized Firebase using FIREBASE_CREDENTIALS_JSON")
+            print("[FIREBASE] Initialized Firebase using FIREBASE_CREDENTIALS_JSON")
             firebase_cred_path = "env_json" # Mark as configured
         except Exception as e:
-            print(f"❌ Error parsing FIREBASE_CREDENTIALS_JSON: {e}")
+            print(f"[ERROR] Error parsing FIREBASE_CREDENTIALS_JSON: {e}")
     
     elif firebase_cred_path:
         # Resolve path
@@ -45,14 +45,14 @@ if not firebase_admin._apps:
                 firebase_cred_path = os.path.join(root_path, firebase_cred_path)
         
         if os.path.exists(firebase_cred_path):
-            print(f"🔐 Initializing Firebase with file: {firebase_cred_path}")
+            print(f"[FIREBASE] Initializing Firebase with file: {firebase_cred_path}")
             cred = credentials.Certificate(firebase_cred_path)
             firebase_admin.initialize_app(cred)
         else:
-            print(f"⚠️ WARNING: Firebase credentials file NOT found at: {firebase_cred_path}")
+            print(f"[WARNING] Firebase credentials file NOT found at: {firebase_cred_path}")
             firebase_cred_path = None
     else:
-        print("⚠️ WARNING: No Firebase configuration found (Path or JSON)")
+        print("[WARNING] No Firebase configuration found (Path or JSON)")
 
 security = HTTPBearer()
 # Every time you send a message, this code looks at your 
@@ -62,6 +62,7 @@ security = HTTPBearer()
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
+    import json
     token = credentials.credentials
     
     # Check if Firebase is initialized
@@ -73,6 +74,12 @@ def get_current_user(
         user = vector_db.get_user_profile(uid)
         if not user:
             user = vector_db.save_user_profile(uid, {"email": "dev@example.com", "name": "Dev User"})
+        # Deserialize answers if present
+        if "answers" in user and isinstance(user["answers"], str):
+            try:
+                user["answers"] = json.loads(user["answers"])
+            except (json.JSONDecodeError, TypeError):
+                user["answers"] = {}
         return user
 
     if not is_configured:
@@ -91,6 +98,13 @@ def get_current_user(
             email = decoded_token.get('email', '')
             name = decoded_token.get('name', 'Anonymous')
             user = vector_db.save_user_profile(uid, {"email": email, "name": name})
+        
+        # Deserialize answers if present
+        if "answers" in user and isinstance(user["answers"], str):
+            try:
+                user["answers"] = json.loads(user["answers"])
+            except (json.JSONDecodeError, TypeError):
+                user["answers"] = {}
             
         return user
     except Exception as e:

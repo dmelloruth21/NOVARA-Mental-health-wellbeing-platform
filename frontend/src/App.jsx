@@ -4,7 +4,6 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from './firebase';
 import Welcome from './components/Welcome';
 import Auth from './components/Auth';
-import Login from './components/Login';
 import Onboarding from './components/Onboarding';
 import Dashboard from './components/Dashboard';
 import ChatPage from './components/ChatPage';
@@ -81,7 +80,6 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Welcome />} />
       <Route path="/auth" element={<Auth setAuthToken={setAuthToken} />} />
-      <Route path="/login" element={<Login setAuthToken={setAuthToken} />} />
       <Route path="/onboarding" element={
         <Onboarding authToken={authToken} currentUser={currentUser} />
       } />

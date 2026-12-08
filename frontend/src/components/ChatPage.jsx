@@ -2010,7 +2010,7 @@ export default function ChatPage({ authToken, currentUser, onLogout }) {
             <div className="chat-messages-container" ref={chatContainerRef}>
               {messages.length === 0 && (
                 <div className="chat-empty-state">
-                  <AnimatedMascot />
+                  <AnimatedMascot showWaveEmoji={false} />
                   <div className="empty-state-card">
                     Hi, I am Elora, your daily AI Mental Health Companion! 🌻
                   </div>

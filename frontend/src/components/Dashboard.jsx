@@ -3,6 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import AnimatedMascot from './AnimatedMascot';
 import './Dashboard.css';
 
+const GENDER_LABELS = {
+  male: 'He/Him',
+  female: 'She/Her',
+  'non-binary': 'They/Them',
+  'prefer-not': 'Prefer not to say',
+  other: 'Other',
+};
+
+function getGenderLabel(raw) {
+  if (!raw) return 'Prefer not to say';
+  const key = raw.toLowerCase().replace(/\s+/g, '-');
+  return GENDER_LABELS[key] || raw;
+}
+
 // Custom hook for scroll-triggered fade-in animations
 function useScrollReveal(threshold = 0.15) {
   const ref = useRef(null);
@@ -29,6 +43,19 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState('hero');
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileDropdownRef = useRef(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
+        setProfileOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // User profile
   const [profile, setProfile] = useState({
@@ -57,13 +84,21 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
         });
         if (res.ok) {
           const data = await res.json();
+          console.log('📊 Profile data received from backend:', data);
           setProfile({
             nickname: data.nickname || data.name || 'Friend',
             gender: data.gender || 'Prefer not to say',
             answers: data.answers || {}
           });
+          console.log('✅ Profile state updated:', {
+            nickname: data.nickname || data.name || 'Friend',
+            gender: data.gender || 'Prefer not to say'
+          });
+        } else {
+          console.error('❌ Failed to fetch profile, status:', res.status);
         }
-      } catch {
+      } catch (err) {
+        console.error('❌ Profile fetch error:', err);
         console.warn("Operating in mock mode.");
       }
     };
@@ -158,6 +193,34 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
         'A smarter, healthier approach is to work in harmony with your brain\'s natural cognitive cycles. The brain can only maintain high levels of focus for about 45 to 60 minutes before its attention span declines. Incorporating structured study sessions, such as the Pomodoro Technique (25 minutes of work followed by 5 minutes of rest), prevents burnout and keeps your mental pathways clear. During rest intervals, walk away from screens to let your default mode network process the information.',
         'Additionally, swap passive reviewing (like rereading highlighted textbooks) for active retrieval practices, such as flashcards, self-quizzing, and explaining concepts to a friend. These active recall methods build stronger neural pathways. Finally, manage test anxiety by integrating simple breathing exercises, like box breathing, before an exam. Spaced study habits, combined with restful sleep and stress management, lead to far better results than any coffee-fueled all-nighter ever could.'
       ]
+    },
+    {
+      id: 'digital-detox',
+      title: 'The Quiet Power of Logging Off: A Student\'s Guide to Digital Detox',
+      author: 'Maya Fernandez (Digital Wellness Coach)',
+      readTime: '5 mins',
+      category: 'Digital Wellness',
+      image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&q=80&w=800',
+      summary: 'Constant notifications and endless scrolling are silently draining your focus and mental health. Here\'s how to reclaim your calm.',
+      content: [
+        'The average college student spends over seven hours a day staring at screens — lectures on laptops, notes on tablets, social media on phones. While technology is undeniably useful, this relentless digital saturation is quietly eroding attention spans, disrupting sleep patterns, and amplifying anxiety. The pings, notifications, and infinite scroll features are not accidental; they are engineered to keep you hooked.',
+        'A digital detox does not mean throwing your phone into a river. It means setting intentional boundaries with technology to protect your mental bandwidth. Start small: designate the first 30 minutes after waking up as a no-phone zone. Replace that morning scroll session with something grounding — a short walk, journaling, or simply enjoying your breakfast without a screen. Research shows that checking social media first thing floods the brain with stimulation before it has had a chance to settle, priming you for a reactive and anxious day.',
+        'Longer detox periods, like a full weekend offline, can produce profound results. Students who have experimented with 48-hour digital breaks report feeling more present, more creative, and significantly less anxious. The world will not fall apart while you are offline. Your emails will wait. Your story views can wait. What cannot wait is your mental health. Practice logging off with the same intention you bring to logging in.'
+      ]
+    },
+    {
+      id: 'grief-and-change',
+      title: 'Grieving the Life You Planned: Coping with Unexpected Change',
+      author: 'Dr. Amara Singh (Counseling Psychologist)',
+      readTime: '6 mins',
+      category: 'Resilience',
+      image: 'https://images.unsplash.com/photo-1499728603263-13726abce5fd?auto=format&fit=crop&q=80&w=800',
+      summary: 'When life takes an unexpected turn, it is okay to mourn what could have been. Learning to grieve change is a path to true resilience.',
+      content: [
+        'College is built on a foundation of plans — planned majors, planned friendships, planned futures. But life rarely follows the script. A failed exam, a broken relationship, a sudden family crisis, or a forced change of direction can shatter the vision you held for yourself. What many students do not realize is that this experience is a form of grief. You are mourning a version of your life that will no longer exist, and that loss deserves to be acknowledged.',
+        'Psychologists recognize that grief is not limited to the death of a person. We grieve identities, opportunities, relationships, and futures. The stages of grief — denial, anger, bargaining, depression, and acceptance — apply just as powerfully to life transitions as they do to bereavement. When a student switches their major under pressure, loses a scholarship, or ends a long-term relationship, the emotional fallout can be just as complex and disorienting as any traditional loss.',
+        'Processing this kind of grief begins with giving yourself explicit permission to feel it. Resist the cultural pressure to "move on quickly" or "look on the bright side." Allow yourself to sit with the disappointment fully, ideally with a trusted friend, mentor, or therapist. Then, gradually, begin to explore what new possibilities exist within the changed landscape of your life. Resilience is not about pretending the loss did not hurt — it is about slowly, gently, building something meaningful in its wake.'
+      ]
     }
   ];
 
@@ -198,19 +261,41 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
         </div>
 
         <div className="hub-nav-actions">
-          <button
-            className="hub-auth-btn"
-            onClick={async () => {
-              if (authToken) {
-                if (onLogout) await onLogout();
-                navigate('/');
-              } else {
-                navigate('/login');
-              }
-            }}
-          >
-            {authToken ? '🚪 Log Out' : '✨ Sign In to Save'}
-          </button>
+          <div className="profile-menu-wrapper" ref={profileDropdownRef}>
+            <button
+              className="hub-auth-btn profile-trigger-btn"
+              onClick={() => setProfileOpen((prev) => !prev)}
+            >
+              <span className="profile-avatar-dot">👤</span>
+              <span className="profile-btn-name">{profile.nickname}</span>
+              <span className={`profile-chevron ${profileOpen ? 'open' : ''}`}>▾</span>
+            </button>
+
+            {profileOpen && (
+              <div className="profile-dropdown">
+                <div className="profile-dropdown-header">
+                  <div className="profile-dropdown-avatar">
+                    {profile.nickname.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="profile-dropdown-info">
+                    <span className="profile-dropdown-name">{profile.nickname}</span>
+                    <span className="profile-dropdown-gender">{getGenderLabel(profile.gender)}</span>
+                  </div>
+                </div>
+                <div className="profile-dropdown-divider" />
+                <button
+                  className="profile-dropdown-logout"
+                  onClick={async () => {
+                    setProfileOpen(false);
+                    if (onLogout) await onLogout();
+                    navigate('/');
+                  }}
+                >
+                  🚪 Log Out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </nav>
 
@@ -251,7 +336,11 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
             </div>
             <div className="hero-stat-divider" />
             <div className="hero-stat">
-              <span className="stat-num">🔒</span>
+              <span className="stat-num stat-icon">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="32" height="32" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/>
+                </svg>
+              </span>
               <span className="stat-label">Private & safe</span>
             </div>
           </div>

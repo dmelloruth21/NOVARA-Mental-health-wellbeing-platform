@@ -47,7 +47,8 @@ export default function Auth({ setAuthToken }) {
           });
           if (res.ok) {
             const user = await res.json();
-            if (user && user.onboarding_completed) {
+            // onboarding_completed is stored as string "true" in ChromaDB
+            if (user && (user.onboarding_completed === true || user.onboarding_completed === 'true')) {
               navigate('/dashboard');
             } else {
               navigate('/onboarding');

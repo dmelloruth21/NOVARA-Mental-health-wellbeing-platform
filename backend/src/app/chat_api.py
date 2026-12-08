@@ -21,7 +21,7 @@ from src.app.service import chat_logic
 from src.app.auth import get_current_user, get_authenticated_user
 from src.app import wellness_service
 from src.app.wellness_service import SyncPushRequest, LegacyImportRequest
-from . import vector_db
+from src.app import vector_db
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -41,6 +41,24 @@ class OnboardingRequest(BaseModel):
     lifestyle_patterns: str = None
     support_network: str = None
     education: str = None
+    answers: dict = None  # 8 question responses from onboarding
+    onboarding_completed: bool = None  # frontend sends True when questionnaire is finished
+
+@app.post("/api/user/onboarding")
+async def save_onboarding(req: OnboardingRequest, user: dict = Depends(get_current_user)):
+    import json
+    profile_data = req.dict(exclude_unset=True)
+    
+    # ChromaDB metadata only supports str/int/float — serialize complex types
+    if "onboarding_completed" in profile_data:
+        profile_data["onboarding_completed"] = "true" if profile_data["onboarding_completed"] else "false"
+    
+    # Serialize answers dict to JSON string for ChromaDB storage
+    if "answers" in profile_data:
+        profile_data["answers"] = json.dumps(profile_data["answers"])
+    
+    updated_user = vector_db.save_user_profile(user["uid"], profile_data)
+    return {"status": "success", "user": updated_user}
 
 class ChatRequest(BaseModel):
     message: str
@@ -62,13 +80,15 @@ async def verify_llm_auth_endpoint():
 # ── User API ──────────────────────────────────────────────────────────────
 @app.get("/api/user/profile")
 async def get_profile(user: dict = Depends(get_current_user)):
+    import json
+    # Deserialize answers JSON string back to dict for frontend
+    if "answers" in user and isinstance(user["answers"], str):
+        try:
+            user["answers"] = json.loads(user["answers"])
+        except (json.JSONDecodeError, TypeError):
+            user["answers"] = {}
     return user
 
-@app.post("/api/user/onboarding")
-async def save_onboarding(req: OnboardingRequest, user: dict = Depends(get_current_user)):
-    profile_data = req.dict(exclude_unset=True)
-    updated_user = vector_db.save_user_profile(user["uid"], profile_data)
-    return {"status": "success", "user": updated_user}
 
 # ── Chat API ──────────────────────────────────────────────────────────────
 

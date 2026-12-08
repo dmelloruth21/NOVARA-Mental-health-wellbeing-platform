@@ -13,7 +13,7 @@ export default function Onboarding({ authToken, currentUser }) {
     })
       .then((r) => r.ok ? r.json() : null)
       .then((user) => {
-        if (user && user.onboarding_completed) {
+        if (user && (user.onboarding_completed === true || user.onboarding_completed === 'true')) {
           navigate('/dashboard', { replace: true });
         }
       })
@@ -152,13 +152,15 @@ export default function Onboarding({ authToken, currentUser }) {
       onboarding_completed: true,
     };
 
+    console.log('📤 Submitting onboarding payload:', payload);
+
     // Always save to localStorage for offline/mock mode
     localStorage.setItem('mockProfile', JSON.stringify(payload));
 
     // If we have a real auth token, persist to the backend too
     if (authToken) {
       try {
-        await fetch('/api/user/onboarding', {
+        const response = await fetch('/api/user/onboarding', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -166,9 +168,20 @@ export default function Onboarding({ authToken, currentUser }) {
           },
           body: JSON.stringify(payload),
         });
+        
+        if (response.ok) {
+          const result = await response.json();
+          console.log('✅ Onboarding saved to backend:', result);
+        } else {
+          console.error('❌ Failed to save onboarding, status:', response.status);
+          const errorText = await response.text();
+          console.error('Error response:', errorText);
+        }
       } catch (e) {
-        console.error('Failed to save onboarding to backend:', e);
+        console.error('❌ Failed to save onboarding to backend:', e);
       }
+    } else {
+      console.warn('⚠️ No auth token, only saving to localStorage');
     }
 
     // Brief analysis screen then redirect

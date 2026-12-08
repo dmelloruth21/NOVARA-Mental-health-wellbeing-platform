@@ -18,14 +18,14 @@
 }
 
 .sidebar-mascot-logo {
-  width: 36px;
-  height: 36px;
+  width: 52px;
+  height: 52px;
   object-fit: contain;
   filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4));
 }
 
 .sidebar-logo-text {
-  font-size: 1.4rem;
+  font-size: 2.4rem;
   font-weight: 900;
   color: #a5d6a7;
   letter-spacing: -0.5px;
@@ -53,9 +53,9 @@
   align-items: center;
   justify-content: flex-start;
   padding: 10px 14px;
-  color: #9ca3af;
+  color: #ffffff;
   font-family: 'Outfit', sans-serif;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   font-weight: 500;
   border-radius: 10px;
   cursor: pointer;
@@ -66,8 +66,42 @@
 
 .sidebar-nav-item .icon {
   margin-right: 14px;
-  font-size: 1.05rem;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  color: #ffffff;
+}
+
+.sidebar-nav-item .icon svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.2;
+}
+
+.sidebar-sub-item .icon {
+  margin-right: 12px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  color: #ffffff;
+}
+
+.sidebar-sub-item .icon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
+}
+
+.sidebar-dropdown-item .icon {
+  display: flex;
+  align-items: center;
+  color: #ffffff;
+}
+
+.sidebar-dropdown-item .icon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
 }
 
 .sidebar-nav-item:hover {
@@ -102,9 +136,9 @@
   align-items: center;
   justify-content: flex-start;
   padding: 9px 14px;
-  color: #d1d5db;
+  color: #ffffff;
   font-family: 'Outfit', sans-serif;
-  font-size: 0.88rem;
+  font-size: 1rem;
   font-weight: 500;
   border-radius: 10px;
   cursor: pointer;
@@ -112,11 +146,7 @@
   gap: 0;
 }
 
-.sidebar-sub-item .icon {
-  margin-right: 12px;
-  font-size: 0.9rem;
-  flex-shrink: 0;
-}
+
 
 .sidebar-sub-item:hover {
   background: rgba(255, 255, 255, 0.13);
@@ -161,9 +191,9 @@
   border: none;
   text-align: left;
   padding: 8px 12px;
-  color: #6b7280;
+  color: #ffffff;
   font-family: 'Outfit', sans-serif;
-  font-size: 0.88rem;
+  font-size: 1rem;
   border-radius: 8px;
   cursor: pointer;
   display: flex;
