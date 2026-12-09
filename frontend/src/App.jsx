@@ -16,6 +16,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const isAdmin = window.location.pathname === '/admin';
 
+  // ── Listen to Firebase auth state changes ──────────────────────────────────
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
@@ -41,6 +42,23 @@ export default function App() {
     });
 
     return () => unsubscribe();
+  }, []);
+
+  // ── Auto-refresh token every 55 min (tokens expire after 60 min) ───────────
+  // This keeps ALL API calls (chat, profile, wellness sync) working indefinitely
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      if (auth.currentUser) {
+        try {
+          const freshToken = await auth.currentUser.getIdToken(true);
+          setAuthToken(freshToken);
+        } catch (err) {
+          console.error("Token auto-refresh failed:", err);
+        }
+      }
+    }, 55 * 60 * 1000); // 55 minutes
+
+    return () => clearInterval(interval);
   }, []);
 
   const handleLogout = async () => {

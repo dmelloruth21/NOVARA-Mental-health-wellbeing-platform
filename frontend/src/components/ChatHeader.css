@@ -1,10 +1,13 @@
 .chat-header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   padding: 16px 32px;
   background-color: transparent;
   width: 100%;
+  box-sizing: border-box;
+  border-bottom: 4px solid #ffffff;
+  position: relative;
 }
 
 .header-left {
@@ -53,6 +56,27 @@
 }
 
 .dropdown-icon {
-  color: #9ca3af;
+  color: #f4f6f9;
   font-size: 0.7rem;
+}
+
+/* ── Centered navbar quote ───────────────────────────────── */
+.navbar-tagline {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.45rem;
+  font-weight: 500;
+  font-style: normal;
+  color: #bef264;
+  white-space: nowrap;
+  pointer-events: none;
+  font-family: inherit;
+}
+
+@media (max-width: 900px) {
+  .navbar-tagline { display: none; }
 }

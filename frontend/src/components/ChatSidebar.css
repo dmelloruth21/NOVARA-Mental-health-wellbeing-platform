@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
+  border-right: 4px solid #ffffff;
 }
 
 /* ── Logo ────────────────────────────────────── */
@@ -107,12 +107,18 @@
 .sidebar-nav-item:hover {
   background-color: rgba(255, 255, 255, 0.06);
   color: #ffffff;
+  border: var(--box-border);
+  box-shadow: var(--box-shadow-sm);
+  box-sizing: border-box;
 }
 
 .sidebar-nav-item.active {
   background-color: rgba(255, 255, 255, 0.1);
   color: #ffffff;
   font-weight: 600;
+  border: var(--box-border);
+  box-shadow: var(--box-shadow-sm);
+  box-sizing: border-box;
 }
 
 /* ── Chat group (Chat With Elora + New Chat) ── */
@@ -131,7 +137,7 @@
 .sidebar-sub-item {
   width: 100%;
   background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: var(--box-border);
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -144,6 +150,8 @@
   cursor: pointer;
   transition: all 0.2s;
   gap: 0;
+  box-shadow: var(--box-shadow-sm);
+  box-sizing: border-box;
 }
 
 
@@ -160,9 +168,16 @@
   gap: 0;
 }
 
-/* Wellness button — icon+text left, arrow pushed right */
+/* Wellness button — border/shadow only on hover and when open/active */
 .wellness-btn {
   justify-content: flex-start !important;
+}
+
+.wellness-btn:hover,
+.wellness-btn.open {
+  border: var(--box-border) !important;
+  box-shadow: var(--box-shadow-sm) !important;
+  box-sizing: border-box;
 }
 
 .wellness-btn .dropdown-arrow {
@@ -188,7 +203,7 @@
 
 .sidebar-dropdown-item {
   background: none;
-  border: none;
+  border: var(--box-border);
   text-align: left;
   padding: 8px 12px;
   color: #ffffff;
@@ -200,6 +215,8 @@
   align-items: center;
   gap: 10px;
   transition: all 0.2s;
+  box-shadow: var(--box-shadow-sm);
+  box-sizing: border-box;
 }
 
 .sidebar-dropdown-item:hover {
@@ -222,13 +239,15 @@
   width: 100%;
   background-color: #e91e63;
   color: white;
-  border: none;
+  border: var(--box-border);
   padding: 12px;
   border-radius: 20px;
   font-family: 'Outfit', sans-serif;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: var(--box-shadow-sm);
+  box-sizing: border-box;
   transition: transform 0.2s, box-shadow 0.2s;
 }
 

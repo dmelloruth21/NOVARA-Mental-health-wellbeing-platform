@@ -4,6 +4,7 @@ import ChatSidebar from './ChatSidebar';
 import ChatHeader from './ChatHeader';
 import AnimatedMascot from './AnimatedMascot';
 import { detectThemeFromText } from '../themes';
+import { auth } from '../firebase';
 import { wellnessSyncManager } from '../services/wellnessSyncManager';
 import './ChatPage.css';
 
@@ -556,11 +557,17 @@ export default function ChatPage({ authToken, currentUser, onLogout }) {
     detectThemeFromText(text);
 
     try {
+      // Always get a fresh token — Firebase tokens expire after 1 hour
+      let token = authToken;
+      if (auth.currentUser) {
+        token = await auth.currentUser.getIdToken(true);
+      }
+
       const response = await fetch('/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ message: text, session_id: sessionId }),
       });

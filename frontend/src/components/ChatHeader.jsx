@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import './ChatHeader.css';
+
+const NAVBAR_QUOTE = "One small step today, one big calm tomorrow";
 
 export default function ChatHeader({ currentUser, onLogout }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -9,6 +12,10 @@ export default function ChatHeader({ currentUser, onLogout }) {
       <div className="header-left">
         {/* Mobile toggle button if needed in future */}
       </div>
+      <span className="navbar-tagline">
+        <Sparkles size={24} color="#ffffff" strokeWidth={1.75} fill="none" />
+        {NAVBAR_QUOTE}
+      </span>
       <div className="header-right">
         <div
           className="user-dropdown"

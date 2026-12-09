@@ -376,33 +376,75 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
       {/* ──────── PLATFORM FEATURES ──────── */}
       <section id="section-features" className="hub-section section-features">
         <div ref={featuresRef} className={`reveal-wrapper ${featuresVisible ? 'revealed' : ''}`}>
-          <h2 className="section-title">What does our mental health wellness platform provide you :</h2>
+          <h2 className="section-title">Our mental health wellness platform provides you </h2>
           
           <div className="features-grid">
             <div className="feature-card" onClick={() => navigate('/chat?tab=chat')}>
-              <span className="feature-icon">🤖</span>
+              <span className="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="40" height="40">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                  <circle cx="12" cy="10" r="1" fill="currentColor"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/>
+                </svg>
+              </span>
               <h3>Chat with AI</h3>
               <p>Deep empathy and smart insights, available 24/7.</p>
             </div>
             <div className="feature-card" onClick={() => navigate('/chat?tab=self-tests')}>
-              <span className="feature-icon">📝</span>
+              <span className="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="40" height="40">
+                  <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+                  <rect x="9" y="3" width="6" height="4" rx="1"/>
+                  <line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/>
+                </svg>
+              </span>
               <h3>Self Tests</h3>
               <p>Discover insights about your habits and mental health.</p>
             </div>
             <div className="feature-card" onClick={() => navigate('/chat?tab=counselor')}>
-              <span className="feature-icon">🧑‍⚕️</span>
+              <span className="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="40" height="40">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </span>
               <h3>Talk to counsellor</h3>
               <p>Match with experts aligned to your personality.</p>
             </div>
             <div className="feature-card" onClick={() => navigate('/chat?tab=self-care')}>
-              <span className="feature-icon">🌿</span>
+              <span className="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="40" height="40">
+                  <path d="M12 2a9 9 0 0 1 6.219 2.5C19.943 7.5 20 12 20 12c0 4-2 7-8 9-6-2-8-5-8-9 0 0 .057-4.5 1.781-7.5A9 9 0 0 1 12 2z"/>
+                  <path d="M12 7v5l3 3"/>
+                </svg>
+              </span>
               <h3>Wellness corner</h3>
               <p>Tools to improve concentration and help you feel in control.</p>
             </div>
             <div className="feature-card" onClick={() => scrollTo('blogs')}>
-              <span className="feature-icon">📚</span>
+              <span className="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="40" height="40">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                  <line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="12" y2="15"/>
+                </svg>
+              </span>
               <h3>Read our blogs</h3>
               <p>Thought-provoking articles, advice, and stories curated for college students.</p>
+            </div>
+            <div className="feature-card" onClick={() => navigate('/chat?tab=plan')}>
+              <span className="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" width="40" height="40">
+                  <rect x="3" y="4" width="18" height="18" rx="2"/>
+                  <line x1="16" y1="2" x2="16" y2="6"/>
+                  <line x1="8" y1="2" x2="8" y2="6"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                  <line x1="8" y1="14" x2="8.01" y2="14"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/>
+                  <line x1="8" y1="18" x2="8.01" y2="18"/><line x1="12" y1="18" x2="12.01" y2="18"/>
+                </svg>
+              </span>
+              <h3>Plan ur day</h3>
+              <p>Organise your tasks, set priorities and build healthy daily routines.</p>
             </div>
           </div>
         </div>
