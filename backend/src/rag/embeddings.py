@@ -6,6 +6,7 @@ import torch
 from chromadb.utils import embedding_functions
 
 MODEL_NAME = "all-MiniLM-L6-v2"
+_embedding_fn: embedding_functions.SentenceTransformerEmbeddingFunction | None = None
 
 def get_device() -> str:
     if torch.cuda.is_available():
@@ -15,17 +16,22 @@ def get_device() -> str:
     return "cpu"
 
 def get_embedding_function() -> embedding_functions.SentenceTransformerEmbeddingFunction:
+    global _embedding_fn
+    if _embedding_fn is not None:
+        return _embedding_fn
+
     device = get_device()
     try:
         # Prefer offline local cached weights to prevent unnecessary network requests and timeouts
-        return embedding_functions.SentenceTransformerEmbeddingFunction(
+        _embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
             model_name=MODEL_NAME,
             device=device,
             local_files_only=True,
         )
     except Exception:
         # Fallback to online download if not cached yet
-        return embedding_functions.SentenceTransformerEmbeddingFunction(
+        _embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
             model_name=MODEL_NAME,
             device=device,
         )
+    return _embedding_fn

@@ -11,7 +11,6 @@ import uuid
 from datetime import datetime
 import chromadb
 from pathlib import Path
-from src.rag.embeddings import get_embedding_function
 
 # Config
 DB_PATH = str(Path(__file__).resolve().parents[3] / "database" / "chroma_db")
@@ -20,19 +19,26 @@ DB_PATH = str(Path(__file__).resolve().parents[3] / "database" / "chroma_db")
 USER_COLLECTION = "user_profiles"
 SESSION_COLLECTION = "chat_sessions"
 MESSAGE_COLLECTION = "chat_history"
+_DUMMY_EMBEDDING = [0.0] * 384
 
 _client = None
+_client_path: str | None = None
+_collections: dict[tuple[str, str], chromadb.Collection] = {}
 
 def get_client():
-    global _client
-    if _client is None:
+    global _client, _client_path
+    if _client is None or _client_path != DB_PATH:
         _client = chromadb.PersistentClient(path=DB_PATH)
+        _client_path = DB_PATH
     return _client
 
 def get_collection(name: str):
-    client = get_client()
-    ef = get_embedding_function()
-    return client.get_or_create_collection(name=name, embedding_function=ef)
+    key = (DB_PATH, name)
+    if key not in _collections:
+        client = get_client()
+        # Metadata-only collections (profiles, sessions, history) never use vector similarity search
+        _collections[key] = client.get_or_create_collection(name=name)
+    return _collections[key]
 
 # ── User Profile Operations ───────────────────────────────────────────────────
 
@@ -56,7 +62,8 @@ def save_user_profile(uid: str, profile_data: dict):
     col.upsert(
         ids=[uid],
         metadatas=[updated_data],
-        documents=[f"Profile for {updated_data.get('name', 'User')}" ]
+        documents=[f"Profile for {updated_data.get('name', 'User')}"],
+        embeddings=[_DUMMY_EMBEDDING],
     )
     return updated_data
 
@@ -119,7 +126,8 @@ def create_chat_session(user_uid: str, title: str) -> dict:
     col.add(
         ids=[session_id],
         metadatas=[session_data],
-        documents=[title]
+        documents=[title],
+        embeddings=[_DUMMY_EMBEDDING],
     )
     session_data["id"] = session_id
     return session_data
@@ -156,7 +164,8 @@ def add_chat_message(session_id: str, role: str, content: str):
     col.add(
         ids=[message_id],
         metadatas=[metadata],
-        documents=[content]
+        documents=[content],
+        embeddings=[_DUMMY_EMBEDDING],
     )
     update_session_timestamp(session_id)
 

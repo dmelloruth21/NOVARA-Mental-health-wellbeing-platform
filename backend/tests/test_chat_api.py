@@ -149,3 +149,95 @@ def test_unknown_api_routes_return_404_json_instead_of_html():
     spa_res = client.get("/chat")
     assert spa_res.status_code == 200
     assert "<html" in spa_res.text.lower() or "<!doctype html>" in spa_res.text.lower()
+
+
+def test_embedding_function_is_cached_singleton(monkeypatch):
+    from src.rag import embeddings
+
+    created = []
+
+    class FakeEF:
+        def __init__(self, **kwargs):
+            created.append(kwargs)
+
+    orig_fn = embeddings._embedding_fn
+    embeddings._embedding_fn = None
+    try:
+        monkeypatch.setattr(
+            embeddings.embedding_functions, "SentenceTransformerEmbeddingFunction", FakeEF
+        )
+        first = embeddings.get_embedding_function()
+        second = embeddings.get_embedding_function()
+        assert first is second
+        assert len(created) == 1
+    finally:
+        embeddings._embedding_fn = orig_fn
+
+
+def test_vector_db_crud_uses_cached_collections_without_embeddings(tmp_path, monkeypatch):
+    from src.app import vector_db
+
+    orig_path = vector_db.DB_PATH
+    orig_client = vector_db._client
+    orig_client_path = vector_db._client_path
+    orig_cols = dict(vector_db._collections)
+
+    try:
+        monkeypatch.setattr(vector_db, "DB_PATH", str(tmp_path))
+        vector_db._client = None
+        vector_db._client_path = None
+        vector_db._collections.clear()
+
+        saved = vector_db.save_user_profile("u-1", {"name": "Sky"})
+        assert saved["uid"] == "u-1"
+        assert vector_db.get_user_profile("u-1")["name"] == "Sky"
+
+        sess = vector_db.create_chat_session("u-1", "First Chat")
+        vector_db.add_chat_message(sess["id"], role="user", content="hello")
+        vector_db.add_chat_message(sess["id"], role="bot", content="hi there")
+
+        assert vector_db.get_session(sess["id"], "u-1")["title"] == "First Chat"
+        assert len(vector_db.get_user_sessions("u-1")) == 1
+        msgs = vector_db.get_chat_history(sess["id"])
+        assert [m["role"] for m in msgs] == ["user", "bot"]
+        assert [m["content"] for m in msgs] == ["hello", "hi there"]
+
+        # Collections should be cached and reused across calls
+        assert vector_db.get_collection(vector_db.USER_COLLECTION) is vector_db.get_collection(
+            vector_db.USER_COLLECTION
+        )
+    finally:
+        vector_db._collections.clear()
+        vector_db._collections.update(orig_cols)
+        vector_db._client = orig_client
+        vector_db._client_path = orig_client_path
+        vector_db.DB_PATH = orig_path
+
+
+def test_service_reuses_shared_vector_db_client(monkeypatch):
+    from src.app import service, vector_db
+
+    fake_client = object()
+    calls = []
+
+    class FakeColClient:
+        def get_or_create_collection(self, name, embedding_function=None):
+            calls.append((self, name, embedding_function))
+            return f"col:{name}"
+
+    shared = FakeColClient()
+    orig_emp = service._empathy_col
+    orig_know = service._knowledge_col
+    service._empathy_col = None
+    service._knowledge_col = None
+    try:
+        monkeypatch.setattr(vector_db, "get_client", lambda: shared)
+        monkeypatch.setattr(service, "get_embedding_function", lambda: fake_client)
+        emp, know = service._get_collections()
+        assert emp == f"col:{service.EMPATHY_COLLECTION_NAME}"
+        assert know == f"col:{service.KNOWLEDGE_COLLECTION_NAME}"
+        assert len(calls) == 2
+        assert calls[0][0] is shared and calls[1][0] is shared
+    finally:
+        service._empathy_col = orig_emp
+        service._knowledge_col = orig_know

@@ -35,9 +35,6 @@ load_dotenv(dotenv_path=root_env)
 # ── Config ────────────────────────────────────────────────────────────────────
 HF_TOKEN = os.getenv("HUGGINGFACE_TOKEN")
 MODEL_NAME = os.getenv("HF_MODEL_NAME", "Qwen/Qwen2.5-7B-Instruct")
-DB_PATH = str((
-    __import__("pathlib").Path(__file__).resolve().parents[3] / "database" / "chroma_db"
-))
 EMPATHY_COLLECTION_NAME = "student_support_empathy"
 KNOWLEDGE_COLLECTION_NAME = "student_support_knowledge"
 
@@ -61,7 +58,7 @@ def _get_client():
 def _get_collections() -> tuple[chromadb.Collection, chromadb.Collection]:
     global _empathy_col, _knowledge_col
     if _empathy_col is None or _knowledge_col is None:
-        chroma = chromadb.PersistentClient(path=DB_PATH)
+        chroma = app_vector_db.get_client()
         ef = get_embedding_function()
         _empathy_col = chroma.get_or_create_collection(
             name=EMPATHY_COLLECTION_NAME, embedding_function=ef
