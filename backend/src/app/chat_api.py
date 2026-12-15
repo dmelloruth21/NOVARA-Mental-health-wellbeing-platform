@@ -13,7 +13,7 @@ from datetime import datetime
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 import uuid
 from typing import Optional
 
@@ -34,20 +34,28 @@ app = FastAPI(title="Elora Mental-Health Support", lifespan=lifespan)
 _STATIC_DIR = Path(__file__).resolve().parents[3] / "frontend" / "dist"
 
 class OnboardingRequest(BaseModel):
-    nickname: str = None
-    gender: str = None
-    preferred_tone: str = None
-    support_style: str = None
-    lifestyle_patterns: str = None
-    support_network: str = None
-    education: str = None
-    answers: dict = None  # 8 question responses from onboarding
-    onboarding_completed: bool = None  # frontend sends True when questionnaire is finished
+    nickname: str
+    gender: str
+    preferred_tone: Optional[str] = None
+    support_style: Optional[str] = None
+    lifestyle_patterns: Optional[str] = None
+    support_network: Optional[str] = None
+    education: Optional[str] = None
+    answers: Optional[dict] = None  # 8 question responses from onboarding
+    onboarding_completed: Optional[bool] = None  # frontend sends True when questionnaire is finished
+
+    @field_validator("nickname", "gender")
+    @classmethod
+    def must_not_be_empty(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("This field is compulsory and must be filled")
+        return cleaned
 
 @app.post("/api/user/onboarding")
 async def save_onboarding(req: OnboardingRequest, user: dict = Depends(get_current_user)):
     import json
-    profile_data = req.dict(exclude_unset=True)
+    profile_data = req.model_dump(exclude_unset=True, exclude_none=True)
     
     # ChromaDB metadata only supports str/int/float — serialize complex types
     if "onboarding_completed" in profile_data:
@@ -106,50 +114,54 @@ async def get_chat_history(session_id: str, user: dict = Depends(get_current_use
     messages = vector_db.get_chat_history(session_id)
     return {"session_id": session_id, "title": session["title"], "messages": messages}
 
+def _build_history_pairs(full_history: list[dict]) -> list[list[Optional[str]]]:
+    """Convert stored message dicts into [user_msg, bot_msg] pairs for chat_logic."""
+    history_pairs: list[list[Optional[str]]] = []
+    current_pair: list[Optional[str]] = [None, None]
+    for m in full_history:
+        if m["role"] == "user":
+            if current_pair[0] is not None:
+                history_pairs.append(current_pair)
+                current_pair = [None, None]
+            current_pair[0] = m["content"]
+        elif m["role"] == "bot":
+            current_pair[1] = m["content"]
+            history_pairs.append(current_pair)
+            current_pair = [None, None]
+    if current_pair[0] is not None or current_pair[1] is not None:
+        history_pairs.append(current_pair)
+    return history_pairs
+
+
 @app.post("/chat")
 async def chat(req: ChatRequest, user: dict = Depends(get_current_user)):
     print(f"📥 Received chat request: {req}")
+    if req.session_id:
+        session = vector_db.get_session(req.session_id, user["uid"])
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
+        full_history = vector_db.get_chat_history(req.session_id)
+        history_pairs = _build_history_pairs(full_history)
+    else:
+        history_pairs = []
+
     try:
+        # Generate reply before persisting messages/session so errors leave no orphan rows
+        reply = chat_logic(req.message, history_pairs, user_profile=user, today=datetime.utcnow())
+
         if not req.session_id:
-            # Create new session
             title = "Chat: " + req.message[:20] + "..." if len(req.message) > 20 else "Chat: " + req.message
             session = vector_db.create_chat_session(user["uid"], title)
             session_id = session["id"]
         else:
             session_id = req.session_id
-            session = vector_db.get_session(session_id, user["uid"])
-            if not session:
-                raise HTTPException(status_code=404, detail="Session not found")
 
-        # Save user message to DB
         vector_db.add_chat_message(session_id, role="user", content=req.message)
-
-        # Build history format expected by logic: list of [user_msg, bot_msg] pairs
-        full_history = vector_db.get_chat_history(session_id)
-        
-        history_pairs = []
-        current_pair = [None, None]
-        # Exclude the message we just added for the 'history' argument to chat_logic
-        for m in full_history[:-1]: 
-            if m["role"] == "user":
-                if current_pair[0] is not None:
-                    history_pairs.append(current_pair)
-                    current_pair = [None, None]
-                current_pair[0] = m["content"]
-            elif m["role"] == "bot":
-                current_pair[1] = m["content"]
-                history_pairs.append(current_pair)
-                current_pair = [None, None]
-        if current_pair[0] is not None or current_pair[1] is not None:
-            history_pairs.append(current_pair)
-
-        # Call logic
-        reply = chat_logic(req.message, history_pairs, user_profile=user, today=datetime.utcnow())
-        
-        # Save bot message to DB
         vector_db.add_chat_message(session_id, role="bot", content=reply)
-        
+
         return {"reply": reply, "session_id": session_id}
+    except HTTPException:
+        raise
     except Exception as exc:
         import traceback
         traceback.print_exc()
@@ -220,6 +232,10 @@ async def serve_static(file_path: str):
     except (ValueError, RuntimeError):
         # Path traversal attack attempt outside of static root
         raise HTTPException(status_code=403, detail="Access denied")
+
+    # Never fall back to SPA index.html for unknown /api routes
+    if file_path == "api" or file_path.startswith("api/"):
+        raise HTTPException(status_code=404, detail="API endpoint not found")
 
     if requested_path.is_file():
         return FileResponse(str(requested_path))
