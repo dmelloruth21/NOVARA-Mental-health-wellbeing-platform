@@ -209,26 +209,6 @@ async def delete_wellness(
     return wellness_service.delete_all_wellness(uid=user["uid"])
 
 
-# ── Admin/Counselor Endpoints ──────────────────────────────────────────────
-
-@app.get("/api/admin/alerts")
-async def get_alerts():
-    """Fetches all crisis alerts for the counselor."""
-    from src.app import counselor_service
-    alerts = counselor_service.get_all_alerts()
-    return {"alerts": alerts}
-
-
-@app.post("/api/admin/resolve/{alert_id}")
-async def resolve_alert(alert_id: str):
-    """Marks a crisis alert as resolved."""
-    from src.app import counselor_service
-    success = counselor_service.resolve_alert(alert_id)
-    if success:
-        return {"status": "success"}
-    return JSONResponse(status_code=404, content={"error": "Alert not found"})
-
-
 # Serve frontend/dist files safely with containment check against path traversal
 @app.get("/{file_path:path}")
 async def serve_static(file_path: str):

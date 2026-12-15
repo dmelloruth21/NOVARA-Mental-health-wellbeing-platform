@@ -116,13 +116,8 @@ def chat_logic(user_message: str, history: list, user_profile=None, today=None) 
         
         if is_genuine:
             import random
-            from src.app import counselor_service
-            name = user_profile.get('nickname') or user_profile.get('name', "bro")
-            email = user_profile.get('email', "No email")
-            user_info = f"{name} (Email: {email})"
-            
-            # Share ONLY the trigger message for context, no history as per privacy request
-            counselor_service.save_crisis_alert(summary, user_info=user_info, trigger_message=user_message)
+            profile = user_profile or {}
+            name = profile.get('nickname') or profile.get('name') or "bro"
             
             _REPLIES = [
                 f"Listen {name}, I need you to stay strong for me right now. I know it feels like the world is crashing down, but you've got a lot of fight in you, and I'm not going to let you face this alone. We're going to get through this together. Can you do me a huge favor and reach out to someone real—a friend, a parent, or a counselor—right this second? If it's too heavy, call a crisis line immediately. You're a warrior, and your story isn't over yet. Who's the first person we're calling?",

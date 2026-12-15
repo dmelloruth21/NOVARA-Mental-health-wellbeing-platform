@@ -7,14 +7,12 @@ import Auth from './components/Auth';
 import Onboarding from './components/Onboarding';
 import Dashboard from './components/Dashboard';
 import ChatPage from './components/ChatPage';
-import CounselorDashboard from './CounselorDashboard';
 import './App.css';
 
 export default function App() {
   const [authToken, setAuthToken] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const isAdmin = window.location.pathname === '/admin';
 
   // ── Listen to Firebase auth state changes ──────────────────────────────────
   useEffect(() => {
@@ -70,10 +68,6 @@ export default function App() {
       console.error("Sign-out error:", err);
     }
   };
-
-  if (isAdmin) {
-    return <CounselorDashboard />;
-  }
 
   if (authLoading) {
     return (

@@ -1,5 +1,4 @@
 import os
-import json
 from pathlib import Path
 from sqlalchemy import create_engine, MetaData, Table
 from sqlalchemy.orm import sessionmaker
@@ -34,17 +33,5 @@ if DB_PATH.exists():
         db.close()
 else:
     print("ℹ️ No sqlite database found to clear.")
-
-# 2. Clear Crisis Alerts JSON
-ALERTS_FILE = Path(__file__).resolve().parents[2] / "database" / "crisis_alerts.json"
-if ALERTS_FILE.exists():
-    try:
-        with open(ALERTS_FILE, "w", encoding="utf-8") as f:
-            json.dump([], f)
-        print("✅ Cleared crisis_alerts.json.")
-    except Exception as e:
-        print(f"❌ Error clearing alerts file: {e}")
-else:
-    print("ℹ️ No alerts file found to clear.")
 
 print("\n✨ Database has been reset. You can start fresh now!")
