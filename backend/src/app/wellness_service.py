@@ -25,7 +25,21 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from fastapi import HTTPException
+from pydantic import BaseModel, Field, field_validator
+
+ALLOWED_WELLNESS_KINDS = frozenset({"planner", "quote", "gratitude", "track"})
+ALLOWED_WELLNESS_ACTIONS = frozenset({"upsert", "delete"})
+
+
+def _validate_identifier(value: str, field_name: str = "item_id") -> str:
+    """Reject empty IDs and any path-traversal or separator characters."""
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(f"{field_name} must not be empty")
+    if "\x00" in cleaned or "/" in cleaned or "\\" in cleaned or ".." in cleaned:
+        raise ValueError(f"Invalid {field_name}: path separators and '..' are not allowed")
+    return cleaned
 
 # ── Pydantic Request & Response Schemas ────────────────────────────────────────
 
@@ -40,6 +54,25 @@ class WellnessMutation(BaseModel):
     data: Optional[Dict[str, Any]] = None
     field_meta: Optional[Dict[str, Dict[str, Any]]] = None
     client_timestamp: int
+
+    @field_validator("kind")
+    @classmethod
+    def validate_kind(cls, v: str) -> str:
+        if v not in ALLOWED_WELLNESS_KINDS:
+            raise ValueError(f"Invalid kind '{v}'. Must be one of {sorted(ALLOWED_WELLNESS_KINDS)}")
+        return v
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, v: str) -> str:
+        if v not in ALLOWED_WELLNESS_ACTIONS:
+            raise ValueError(f"Invalid action '{v}'. Must be one of {sorted(ALLOWED_WELLNESS_ACTIONS)}")
+        return v
+
+    @field_validator("item_id")
+    @classmethod
+    def validate_item_id(cls, v: str) -> str:
+        return _validate_identifier(v, "item_id")
 
 class SyncPushRequest(BaseModel):
     client_mutation_id: str
@@ -76,7 +109,10 @@ class LocalWellnessStore:
         self.base_dir.mkdir(parents=True, exist_ok=True)
 
     def _user_dir(self, uid: str) -> Path:
-        p = self.base_dir / uid
+        safe_uid = _validate_identifier(uid, "uid")
+        base_resolved = self.base_dir.resolve()
+        p = (base_resolved / safe_uid).resolve()
+        p.relative_to(base_resolved)
         p.mkdir(parents=True, exist_ok=True)
         return p
 
@@ -87,6 +123,14 @@ class LocalWellnessStore:
         p = self._user_dir(uid) / "items"
         p.mkdir(parents=True, exist_ok=True)
         return p
+
+    def _item_path(self, uid: str, full_id: str) -> Path:
+        safe_full_id = _validate_identifier(full_id, "full_id")
+        items_resolved = self._items_dir(uid).resolve()
+        safe_name = safe_full_id.replace(":", "__") + ".json"
+        target = (items_resolved / safe_name).resolve()
+        target.relative_to(items_resolved)
+        return target
 
     def get_metadata(self, uid: str) -> dict:
         p = self._meta_path(uid)
@@ -109,8 +153,7 @@ class LocalWellnessStore:
             json.dump(meta, f, indent=2)
 
     def get_item(self, uid: str, full_id: str) -> Optional[dict]:
-        safe_name = full_id.replace(":", "__") + ".json"
-        p = self._items_dir(uid) / safe_name
+        p = self._item_path(uid, full_id)
         if p.exists():
             try:
                 with open(p, "r", encoding="utf-8") as f:
@@ -120,8 +163,7 @@ class LocalWellnessStore:
         return None
 
     def save_item(self, uid: str, full_id: str, item_doc: dict):
-        safe_name = full_id.replace(":", "__") + ".json"
-        p = self._items_dir(uid) / safe_name
+        p = self._item_path(uid, full_id)
         with open(p, "w", encoding="utf-8") as f:
             json.dump(item_doc, f, indent=2)
 
@@ -486,9 +528,13 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
     # 1. Planner tasks
     if req.planner_tasks:
         for t in req.planner_tasks:
-            t_id = str(t.get("id", ""))
+            t_id = str(t.get("id", "")).strip()
             if not t_id:
                 continue
+            try:
+                t_id = _validate_identifier(t_id, "planner_tasks[].id")
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
             full_id = f"planner:{t_id}"
             items_to_import.append({
                 "id": t_id,
@@ -557,6 +603,10 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
             tid_clean = str(tid).strip()
             if not tid_clean:
                 continue
+            try:
+                tid_clean = _validate_identifier(tid_clean, "favorited_tracks[]")
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
             full_id = f"track:{tid_clean}"
             items_to_import.append({
                 "id": tid_clean,

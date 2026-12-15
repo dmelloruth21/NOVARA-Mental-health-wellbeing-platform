@@ -198,6 +198,62 @@ def test_delete_wellness_data():
     assert res_after["items"] == []
     assert res_after["rev"] == 0
 
+
+def test_path_traversal_rejected_in_sync_and_store(tmp_path):
+    # Invalid kind (e.g. traversal attempt via kind)
+    res_bad_kind = client.post("/api/wellness/sync", json={
+        "client_mutation_id": "mut-bad-kind",
+        "mutations": [{
+            "kind": "../../other_user/items/planner",
+            "item_id": "task-1",
+            "action": "upsert",
+            "data": {"text": "hack"},
+            "client_timestamp": 1000
+        }]
+    }, headers=AUTH_HEADERS)
+    assert res_bad_kind.status_code == 422
+
+    # Invalid item_id with traversal / separators
+    for bad_id in ["../../evil", "a/b", "a\\b", "   "]:
+        res_bad_id = client.post("/api/wellness/sync", json={
+            "client_mutation_id": "mut-bad-id",
+            "mutations": [{
+                "kind": "planner",
+                "item_id": bad_id,
+                "action": "upsert",
+                "data": {"text": "hack"},
+                "client_timestamp": 1000
+            }]
+        }, headers=AUTH_HEADERS)
+        assert res_bad_id.status_code == 422
+
+    # Invalid action
+    res_bad_action = client.post("/api/wellness/sync", json={
+        "client_mutation_id": "mut-bad-action",
+        "mutations": [{
+            "kind": "planner",
+            "item_id": "task-1",
+            "action": "drop",
+            "client_timestamp": 1000
+        }]
+    }, headers=AUTH_HEADERS)
+    assert res_bad_action.status_code == 422
+
+    # Invalid IDs in legacy-import
+    res_bad_legacy = client.post("/api/wellness/legacy-import", json={
+        "planner_tasks": [{"id": "../../evil", "text": "x", "completed": False}]
+    }, headers=AUTH_HEADERS)
+    assert res_bad_legacy.status_code == 400
+
+    # Defense-in-depth directly on LocalWellnessStore
+    import pytest
+    store = wellness_service.LocalWellnessStore(base_dir=tmp_path)
+    with pytest.raises(ValueError):
+        store.save_item("user1", "../../other:evil", {"data": {}})
+    with pytest.raises(ValueError):
+        store.get_item("user1", "planner:../../evil")
+
+
 if __name__ == "__main__":
     setup_function()
     test_wellness_empty_initial_sync()
