@@ -120,7 +120,7 @@ _LANG_DIRECTIVES: dict[str, str] = {
 }
 
 
-def _format_recent_history(history: list, limit: int = 3) -> str:
+def format_recent_history(history: list, limit: int = 3) -> str:
     """
     Format the last `limit` turns of conversation history as a plain-text block.
 
@@ -134,9 +134,14 @@ def _format_recent_history(history: list, limit: int = 3) -> str:
             if role and content:
                 formatted.append(f"{role.title()}: {content}")
         elif isinstance(turn, (list, tuple)) and len(turn) >= 2:
-            formatted.append(f"User: {turn[0]}")
-            formatted.append(f"Assistant: {turn[1]}")
+            if turn[0] is not None:
+                formatted.append(f"User: {turn[0]}")
+            if turn[1] is not None:
+                formatted.append(f"Assistant: {turn[1]}")
     return "\n".join(formatted)
+
+
+_format_recent_history = format_recent_history
 
 
 def build_messages(
@@ -163,7 +168,7 @@ def build_messages(
     -------
     List of role-based message dicts (system + user).
     """
-    recent_history = _format_recent_history(history)
+    recent_history = format_recent_history(history)
 
     dynamic_system_prompt = SYSTEM_PROMPT
     if user_profile:

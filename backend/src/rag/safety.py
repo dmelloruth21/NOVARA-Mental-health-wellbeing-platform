@@ -15,6 +15,9 @@ Post-check: After the AI writes a reply, the function check_post_generation scan
 
 from __future__ import annotations
 
+import re
+
+from src.rag.prompt_builder import format_recent_history
 from src.rag.router import is_high_risk
 
 # ── Post-generation red-flag patterns ─────────────────────────────────────────
@@ -152,6 +155,18 @@ def check_post_generation(reply: str) -> tuple[bool, list[str]]:
     return (len(issues) == 0), issues
 
 
+_FALSE_ALARM_RE = re.compile(
+    r"\b(jk|just kidding|test|testing|game|homework)\b", re.IGNORECASE
+)
+
+
+def _heuristic_crisis_eval(user_message: str, default_prefix: str) -> tuple[bool, str]:
+    """Fallback heuristic check when an LLM client is unavailable or fails."""
+    if _FALSE_ALARM_RE.search(user_message):
+        return False, ""
+    return True, f"{default_prefix}: {user_message}"
+
+
 def evaluate_crisis_severity(client, user_message: str, history: list) -> tuple[bool, str]:
     """
     Uses the provided LLM client to evaluate if the high-risk message constitutes
@@ -170,18 +185,11 @@ def evaluate_crisis_severity(client, user_message: str, history: list) -> tuple[
         "reply with 'IGNORE'.\n"
     )
     
-    history_text = ""
-    if history:
-        history_text = "\n".join([f"User: {u}\nBot: {b}" for u, b in history[-4:]])  # Look at last 4 turns
-        
+    history_text = format_recent_history(history, limit=4) if history else ""
     user_prompt = f"Chat History:\n{history_text}\nLatest Message: {user_message}\nEvaluate now."
     
     if client is None:
-        # Offline heuristic check if no client is provided
-        low = user_message.lower()
-        if any(w in low for w in ["jk", "just kidding", "test", "testing", "game", "homework"]):
-            return False, ""
-        return True, f"High-risk expression detected: {user_message}"
+        return _heuristic_crisis_eval(user_message, "High-risk expression detected")
 
     try:
         response = client.chat_completion(
@@ -201,8 +209,5 @@ def evaluate_crisis_severity(client, user_message: str, history: list) -> tuple[
             return False, ""
     except Exception as e:
         print(f"⚠️ Error evaluating crisis via LLM: {e}. Using heuristic evaluation.")
-        low = user_message.lower()
-        if any(w in low for w in ["jk", "just kidding", "test", "testing", "game", "homework"]):
-            return False, ""
         # Default to safe side if LLM evaluation fails
-        return True, f"Possible crisis detected. User said: {user_message}"
+        return _heuristic_crisis_eval(user_message, "Possible crisis detected. User said")

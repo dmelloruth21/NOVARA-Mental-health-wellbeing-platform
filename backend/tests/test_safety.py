@@ -22,7 +22,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.rag.safety import check_pre_generation, check_post_generation
+from src.rag.safety import check_pre_generation, check_post_generation, evaluate_crisis_severity
+from src.app.llm_client import MockInferenceClient
 
 
 # ── check_pre_generation ──────────────────────────────────────────────────────
@@ -123,3 +124,40 @@ def test_post_gen_returns_tuple():
     assert len(result) == 2
     assert isinstance(result[0], bool)
     assert isinstance(result[1], list)
+
+
+# ── evaluate_crisis_severity (mock/fallback parity, multiline, dict history) ──
+
+def test_mock_crisis_evaluation_covers_all_router_signals():
+    client = MockInferenceClient()
+    for msg in [
+        "I want to overdose",
+        "I am cutting myself",
+        "I have been feeling suicidal",
+        "I want to end it all",
+        "I don't want to live anymore",
+    ]:
+        is_crisis, summary = evaluate_crisis_severity(client, msg, [])
+        assert is_crisis is True, f"Expected crisis escalation for: {msg}"
+        assert summary
+
+
+def test_mock_crisis_evaluation_preserves_multiline_and_dict_history():
+    client = MockInferenceClient()
+    dict_history = [
+        {"role": "user", "content": "I feel awful"},
+        {"role": "assistant", "content": "I am here with you"},
+    ]
+    is_crisis, summary = evaluate_crisis_severity(
+        client, "Hey\nI want to kill myself", dict_history
+    )
+    assert is_crisis is True
+    assert "kill myself" in summary.lower()
+
+
+def test_mock_crisis_evaluation_ignores_false_alarm():
+    client = MockInferenceClient()
+    is_crisis, _ = evaluate_crisis_severity(
+        client, "I want to overdose lol just kidding", [{"role": "user", "content": "hi"}]
+    )
+    assert is_crisis is False

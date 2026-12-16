@@ -92,10 +92,15 @@ class MockInferenceClient:
         Evaluates crisis severity offline. Checks whether high-risk signals
         are genuine extreme distress vs joking/testing/homework.
         """
-        # Extract user message portion from the evaluation prompt
+        from src.rag.router import is_high_risk
+
+        # Extract full (possibly multi-line) user message portion from the evaluation prompt
         user_part = prompt
         if "Latest Message:" in prompt:
-            user_part = prompt.split("Latest Message:")[-1].split("\n")[0].strip()
+            user_part = prompt.split("Latest Message:", 1)[-1]
+            if "\nEvaluate now." in user_part:
+                user_part = user_part.rsplit("\nEvaluate now.", 1)[0]
+            user_part = user_part.strip()
 
         user_lower = user_part.lower()
 
@@ -105,9 +110,9 @@ class MockInferenceClient:
             user_lower
         ))
 
-        # Look for explicit suicidal intent in prompt or user text
-        has_crisis_signal = bool(re.search(
-            r"\b(kill myself|want to die|end my life|suicide|commit suicide|take my life|can't go on|cant go on|better off dead)\b",
+        # Keep mock crisis signals aligned with router.is_high_risk() plus common mock phrases
+        has_crisis_signal = is_high_risk(user_part) or bool(re.search(
+            r"\b(commit suicide|take my life|can't go on|cant go on|better off dead)\b",
             user_lower
         ))
 
