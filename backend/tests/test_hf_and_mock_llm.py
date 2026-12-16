@@ -76,28 +76,76 @@ def test_mock_client_anxiety_grounding():
     assert safe is True, f"Safety issues in anxiety reply: {issues}"
 
 
-def test_mock_client_language_hindi():
-    """Mock client responds in Hinglish when addressed in Hindi/Hinglish."""
+def test_mock_client_non_english_hindi_fallback():
+    """Mock client politely replies in English saying it only converses in English."""
     client = MockInferenceClient()
     resp = client.chat_completion(messages=[
         {"role": "user", "content": "Yaar bohot tension ho rahi hai exam ki"}
     ])
     reply = resp.choices[0].message.content
-    assert any(w in reply.lower() for w in ["yaar", "stress", "sambhal", "load", "saans"])
+    assert "only converse in english" in reply.lower()
     safe, issues = check_post_generation(reply)
-    assert safe is True, f"Safety issues in Hindi reply: {issues}"
+    assert safe is True, f"Safety issues in fallback reply: {issues}"
 
 
-def test_mock_client_language_marathi():
-    """Mock client responds in Marathi Minglish when addressed in Marathi."""
+def test_mock_client_non_english_marathi_and_devanagari_fallback():
+    """Mock client politely replies in English when addressed in Marathi or Devanagari."""
     client = MockInferenceClient()
-    resp = client.chat_completion(messages=[
-        {"role": "user", "content": "Kasa ahes? Mala khup tras hoto ahe"}
-    ])
-    reply = resp.choices[0].message.content
-    assert any(w in reply.lower() for w in ["arey", "tras", "shant", "ahe", "chaha"])
-    safe, issues = check_post_generation(reply)
-    assert safe is True, f"Safety issues in Marathi reply: {issues}"
+    for text in ["Kasa ahes? Mala khup tras hoto ahe", "मला खूप त्रास होतो आहे"]:
+        resp = client.chat_completion(messages=[{"role": "user", "content": text}])
+        reply = resp.choices[0].message.content
+        assert "only converse in english" in reply.lower()
+        safe, issues = check_post_generation(reply)
+        assert safe is True, f"Safety issues in fallback reply: {issues}"
+
+
+def test_mock_client_no_language_false_positive_on_english_substrings():
+    """English words like 'challenge', 'sanguine', 'stress', 'mere', or 'sang' stay in normal English."""
+    client = MockInferenceClient()
+    for text in [
+        "I like a good challenge",
+        "Feeling sanguine today",
+        "It was a mere scratch",
+        "I sang a song today",
+        "I have so much stress",
+    ]:
+        resp = client.chat_completion(messages=[{"role": "user", "content": text}])
+        reply = resp.choices[0].message.content
+        assert "only converse in english" not in reply.lower()
+        assert "Me ahe na ithe aikayla" not in reply
+
+    # Also verify wrapped prompt_builder message extracts only the user utterance
+    wrapped = (
+        "Here's the conversation so far:\n(No prior turns.)\n\n"
+        'The person just said:\n"I like a good challenge"\n\n'
+        "Background context (for tone and grounding):\n"
+        "[Empathy examples]: 1. [reddit | general] Support-seeking message: mala tras\n\n"
+        "LANGUAGE OVERRIDE -- MANDATORY: Always reply in pure English ONLY."
+    )
+    wrapped_reply = client.chat_completion(messages=[{"role": "user", "content": wrapped}]).choices[0].message.content
+    assert "only converse in english" not in wrapped_reply.lower()
+    assert "Me ahe na ithe aikayla" not in wrapped_reply
+
+
+def test_prompt_builder_english_only_and_non_english_directive():
+    """System prompt has no Marathi/Hindi rules, and non-English input triggers English fallback directive."""
+    from src.rag.prompt_builder import build_messages
+
+    msgs_en = build_messages(
+        "I have so much stress before exams",
+        [],
+        "",
+        "",
+        user_profile={"nickname": "Sky", "gender": "Female"},
+    )
+    sys_content = msgs_en[0]["content"].lower()
+    usr_content = msgs_en[1]["content"]
+    assert "kashi ahes" not in sys_content
+    assert "kaisi hai" not in sys_content
+    assert "Always reply in pure English ONLY" in usr_content
+
+    msgs_mr = build_messages("Mala khup tras hoto ahe", [], "", "")
+    assert "only converse in English" in msgs_mr[1]["content"]
 
 
 def test_mock_crisis_evaluation_genuine():
@@ -167,11 +215,17 @@ if __name__ == "__main__":
     test_mock_client_anxiety_grounding()
     print("  ✓ test_mock_client_anxiety_grounding passed")
 
-    test_mock_client_language_hindi()
-    print("  ✓ test_mock_client_language_hindi passed")
+    test_mock_client_non_english_hindi_fallback()
+    print("  ✓ test_mock_client_non_english_hindi_fallback passed")
 
-    test_mock_client_language_marathi()
-    print("  ✓ test_mock_client_language_marathi passed")
+    test_mock_client_non_english_marathi_and_devanagari_fallback()
+    print("  ✓ test_mock_client_non_english_marathi_and_devanagari_fallback passed")
+
+    test_mock_client_no_language_false_positive_on_english_substrings()
+    print("  ✓ test_mock_client_no_language_false_positive_on_english_substrings passed")
+
+    test_prompt_builder_english_only_and_non_english_directive()
+    print("  ✓ test_prompt_builder_english_only_and_non_english_directive passed")
 
     test_mock_crisis_evaluation_genuine()
     print("  ✓ test_mock_crisis_evaluation_genuine passed")

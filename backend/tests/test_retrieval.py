@@ -94,3 +94,20 @@ def test_classify_intent_returns_string():
     result = classify_intent("Hello")
     assert isinstance(result, str)
     assert result in ("high_risk", "knowledge_seeking", "mixed", "support_only", "greeting")
+
+
+def test_word_boundaries_prevent_substring_false_positives():
+    # "hi" in "high" or "sup" in "super" must not classify as greeting
+    assert classify_intent("high anxiety right now") != "greeting"
+    assert classify_intent("high anxiety right now") == "knowledge_seeking"
+    assert classify_intent("super stressed today") != "greeting"
+    assert classify_intent("his exam is tomorrow") != "greeting"
+
+    # Real greetings still classify as greeting
+    assert classify_intent("hi there") == "greeting"
+    assert classify_intent("how are you?") == "greeting"
+
+    # Substrings inside unrelated words must not match knowledge/distress tokens
+    assert classify_intent("whatever happens next") == "support_only"
+    assert classify_intent("encrypt my notes") == "support_only"
+    assert classify_intent("show me the doorway") == "support_only"

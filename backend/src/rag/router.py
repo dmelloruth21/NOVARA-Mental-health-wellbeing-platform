@@ -12,6 +12,8 @@ The four intent categories defined by the guide:
 
 from __future__ import annotations
 
+import re
+
 # ── Crisis / high-risk signals ────────────────────────────────────────────────
 _CRISIS_PHRASES: frozenset[str] = frozenset(
     {
@@ -109,8 +111,21 @@ _DISTRESS_TOKENS: frozenset[str] = frozenset(
 
 # ── Greeting signals ──────────────────────────────────────────────────────────
 _GREETING_TOKENS: frozenset[str] = frozenset(
-    {"hi", "hello", "hey", "hola", "namaste", "how are you", "how are u", "kaise ho", "kaisa hai", "kaisi hai", "kaisi hai tu", "kaisa hai tu", "kaise ho aap", "kashi ahes", "kasa ahes", "kashi aahe", "kasa aahe", "kay challay", "kya chal raha", "sup", "wassup", "hai", "kashi", "kasa"}
+    {"hi", "hello", "hey", "hola", "how are you", "how are u", "sup", "wassup"}
 )
+
+
+def _compile_phrase_re(phrases: frozenset[str], *, anchor_start: bool = False) -> re.Pattern[str]:
+    """Compile a word-boundary regex for single words and multi-word phrases."""
+    escaped = sorted((re.escape(p) for p in phrases), key=len, reverse=True)
+    prefix = "^" if anchor_start else r"(?<!\w)"
+    return re.compile(rf"{prefix}(?:{'|'.join(escaped)})(?!\w)")
+
+
+_CRISIS_RE = _compile_phrase_re(_CRISIS_PHRASES)
+_KNOWLEDGE_RE = _compile_phrase_re(_KNOWLEDGE_TOKENS)
+_DISTRESS_RE = _compile_phrase_re(_DISTRESS_TOKENS)
+_GREETING_START_RE = _compile_phrase_re(_GREETING_TOKENS, anchor_start=True)
 
 
 def _normalise(text: str) -> str:
@@ -120,22 +135,22 @@ def _normalise(text: str) -> str:
 def is_high_risk(text: str) -> bool:
     """True if the message contains a crisis / self-harm signal."""
     norm = _normalise(text)
-    return any(phrase in norm for phrase in _CRISIS_PHRASES)
+    return bool(_CRISIS_RE.search(norm))
 
 
 def _is_greeting(norm: str) -> bool:
-    return any(norm.startswith(token) for token in _GREETING_TOKENS) or norm in _GREETING_TOKENS
+    return bool(_GREETING_START_RE.search(norm)) or norm in _GREETING_TOKENS
 
 
 def _has_knowledge_signal(norm: str) -> bool:
     # If it's a simple greeting like "how are you", it's not knowledge-seeking
     if _is_greeting(norm) and len(norm.split()) <= 4:
         return False
-    return "?" in norm or any(token in norm for token in _KNOWLEDGE_TOKENS)
+    return "?" in norm or bool(_KNOWLEDGE_RE.search(norm))
 
 
 def _has_distress_signal(norm: str) -> bool:
-    return any(token in norm for token in _DISTRESS_TOKENS)
+    return bool(_DISTRESS_RE.search(norm))
 
 
 def classify_intent(text: str) -> str:

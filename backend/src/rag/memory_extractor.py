@@ -55,11 +55,11 @@ def _parse_date_str(date_str: str, today: datetime) -> Optional[str]:
     """Convert a natural-language date fragment to ISO YYYY-MM-DD."""
     s = date_str.strip().lower()
 
-    if s in ("today", "aaj", "now"):
+    if s in ("today", "now"):
         return today.strftime("%Y-%m-%d")
-    if s in ("tomorrow", "kal", "tmr", "tmrw"):
+    if s in ("tomorrow", "tmr", "tmrw"):
         return (today + timedelta(days=1)).strftime("%Y-%m-%d")
-    if s in ("day after tomorrow", "parso"):
+    if s == "day after tomorrow":
         return (today + timedelta(days=2)).strftime("%Y-%m-%d")
 
     # "may 6" / "april 29th"
@@ -177,7 +177,7 @@ def get_proactive_context(life_events: dict, today: Optional[datetime] = None) -
                 hints.append(
                     f"[MEMORY] This student has {label} running from {start} to {end}. "
                     f"Today ({today_str}) is mid-exam period. If it feels natural, ask ONE casual "
-                    f"question like 'Kal ka paper kaisa tha?' or 'Aaj kya hai?'. Keep it 1 short line."
+                    f"question like 'How did yesterday's exam go?' or 'What do you have today?'. Keep it 1 short line."
                 )
             elif today_str > end:
                 try:

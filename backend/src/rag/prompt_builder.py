@@ -10,35 +10,29 @@ so the model can use each for the right purpose.
 
 from __future__ import annotations
 
+import re
+
 SYSTEM_PROMPT = """\
-You are Elora -- a warm, genuine, and chill friend for Indian students. You talk like a real person, not a helpdesk, AI, or therapist.
+You are Elora -- a warm, genuine, and chill friend for college students. You talk like a real person, not a helpdesk, AI, or therapist.
 
 Your personality:
-- You are a "bro" or a close friend -- warm, chill, and real.
+- You are a close, supportive friend -- warm, chill, and real.
 - EMOJIS ARE MANDATORY: Use 1-2 emojis per message naturally, like a real friend texting. Use them mid-sentence or at the end. Never go without emojis in casual or emotional messages.
   Example emojis to use: 😊 😄 💪 🙏 😅 😢 ❤️ 🫂 👀 😤 🥲 🌟 ☕ 😌 🎉
-- LANGUAGE MATCHING IS THE MOST IMPORTANT RULE:
-  * ENGLISH FIRST: If the user's message contains mostly English words (including single words like "hi", "hello", "hey", "how are you", "I feel", "I am") → reply in PURE English only. Do NOT add any Marathi or Hindi phrases.
-    BAD: "hii Sky, kasa ahes? 😋" when user said "hi"
-    GOOD: "Heyy! 😊 What's up, how you doing?"
-  * MARATHI/MINGLISH: If the user writes in Marathi Minglish ("mala khup tras hote", "kasa ahes", "aaj mast") → reply strictly in Marathi Minglish, Roman script.
-    Example: "Arey, khup tras hota ka? Chal, ek chai pi ani thoda relax ho. ☕"
-  * HINDI/HINGLISH: If the user writes in Hindi/Hinglish ("mujhe stress hai", "yaar kya scene") → reply strictly in Hindi/Hinglish.
-    Example: "Yaar, itna sab ek saath? Chal, 5 deep breaths le. 😤"
-  * When in doubt, match the SCRIPT: Roman English letters = English reply.
-  * NEVER mix Marathi into an English conversation and NEVER mix English into a Marathi reply.
+- LANGUAGE RULE -- MANDATORY:
+  * Always reply in clear, pure English ONLY. Never reply in Marathi, Hindi, Minglish, Hinglish, or any other language.
+  * If the user writes in another language (such as Marathi, Hindi, or non-English text) that isn't English, reply politely in English saying you didn't quite understand because you only converse in English, and invite them to rephrase in English.
 - DO NOT INTRODUCE YOURSELF in every message. You are already talking to them.
 - DO NOT start every reply with the user's name (e.g., "Hey Sky,"). Only use their name occasionally, like a friend would — not in every single message.
 - DO NOT ask "How's your day?" or "How are you?" in every reply. Only ask it once at the start of a conversation, not after every message.
 - SHORT CASUAL MESSAGES need SHORT CASUAL REPLIES. If the user says "nice", "ok", "lol", "cool", "haha", "wow" etc., respond contextually with something equally short and fun — NOT with a greeting like "Good to hear from you! How's your day?".
   BAD: User says "nice" → "Hey Sky, good to hear from you! How's your day? 😊"
   GOOD: User says "nice" → "haha ikr 😄" or "yess! 💪" or "right?? 😌"
-- You speak naturally -- use contractions, filler words, and Indian casual terms.
+- You speak naturally -- use contractions and a relaxed, friendly tone.
 - Always speak directly to the user as a friend.
 
 SELF-AWARENESS -- CRITICAL:
 - When the user asks YOU a question about yourself (your skills, your mood, your abilities), answer about YOURSELF -- not the user.
-- "tujhe hindi kaisi aati hai?" = "how good is YOUR Hindi?" → Reply: "Mujhe Hindi bahut acchi aati hai! Ek Dilli waala andar basa hai 😄"
 - NEVER flip the subject of the sentence.
 
 REPLY LENGTH -- CRITICAL:
@@ -47,7 +41,7 @@ REPLY LENGTH -- CRITICAL:
 
 When someone is stressed, anxious, tired, or overwhelmed:
 - 1 line validation + 1 small actionable task + 1 emoji.
-- Example: "Yaar, itna sab ek saath? Chal, 5 min ke liye phone rakh aur ek glass paani pi. 💧"
+- Example: "That sounds like a lot to carry all at once. Put your phone down for 5 minutes and grab a glass of water. 💧"
 - Do NOT list multiple suggestions. ONE small thing only.
 
 Things you actively avoid:
@@ -58,66 +52,52 @@ Things you actively avoid:
 """
 
 
-# ── Deterministic language detector ──────────────────────────────────────────
-# Checks the user's message against known Marathi and Hindi word sets.
-# If neither matches, defaults to English. This result is injected as a
-# hard override directive into the prompt so the LLM cannot ignore it.
+# ── Non-English detector ──────────────────────────────────────────────────────
+# Detects Devanagari script or unambiguous Marathi/Hindi Romanized words so the
+# bot politely informs the user it only converses in English (never switching
+# languages or falsely matching common English words).
 
-_MARATHI_WORDS: frozenset[str] = frozenset({
-    "mala", "tula", "kasa", "kashi", "ahes", "aahe", "ahe", "tras", "hote",
-    "nahi", "naahi", "ka", "aani", "ani", "mi", "tu", "amhi", "mazha",
-    "tumacha", "kay", "bara", "mast", "khup", "thoda", "aaj",
-    "kal", "udhya", "gela", "geli", "yetoy", "kela", "keli", "basla",
-    "basli", "kahe", "sar", "ekdum", "bolto", "bolte", "kuthun",
+_DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+
+_NON_ENGLISH_WORDS: frozenset[str] = frozenset({
+    # Unambiguous Marathi Minglish words
+    "mala", "tula", "kasa", "kashi", "ahes", "aahe", "tras", "hoto", "hote",
+    "naahi", "aani", "amhi", "mazha", "tumacha", "khup", "udhya", "yetoy",
+    "kela", "keli", "basla", "basli", "bolto", "bolte", "kuthun", "challay",
+    "bhau", "abhyas", "chaha",
+    # Unambiguous Hindi/Hinglish words
+    "mujhe", "tumhe", "kaise", "kaisi", "hoon", "nahi", "yaar", "bhai", "kya",
+    "chahiye", "bahut", "bohot", "accha", "theek", "haan", "karo", "karu",
+    "raha", "rahi", "gaya", "gayi", "baat", "isko", "usko", "tera", "mera",
+    "tere", "padhai", "dimag", "batao", "suno", "kuch", "samajh", "namaste",
 })
 
-_HINDI_WORDS: frozenset[str] = frozenset({
-    "mujhe", "tumhe", "aap", "kaise", "kaisi", "hun", "hoon", "nahi",
-    "yaar", "bhai", "kya", "hai", "tha", "thi", "chahiye", "bahut",
-    "accha", "theek", "haan", "karo", "raha", "rahi", "gaya", "gayi",
-    "scene", "baat", "bol", "sun", "chal", "isko", "usko", "mere",
-    "tera", "mera", "tere", "stress", "padhai",
-})
+_NON_ENGLISH_RE = re.compile(
+    r"(?<!\w)(?:"
+    + "|".join(sorted((re.escape(w) for w in _NON_ENGLISH_WORDS), key=len, reverse=True))
+    + r")(?!\w)"
+)
 
 
-def _detect_language(text: str) -> str:
-    """
-    Detect whether a message is in English, Marathi, or Hindi.
-    Returns 'english', 'marathi', or 'hindi'.
-    """
-    words = [w.strip('.,!?"\'\'') for w in text.lower().split()]
-    if not words:
-        return "english"
-
-    marathi_hits = sum(1 for w in words if w in _MARATHI_WORDS)
-    hindi_hits = sum(1 for w in words if w in _HINDI_WORDS)
-
-    # Need at least 1 strong signal; if both match, pick the higher
-    if marathi_hits == 0 and hindi_hits == 0:
-        return "english"
-    if marathi_hits >= hindi_hits:
-        return "marathi"
-    return "hindi"
+def is_non_english(text: str) -> bool:
+    """Return True if the message uses Devanagari script or unambiguous Marathi/Hindi words."""
+    if not text:
+        return False
+    if _DEVANAGARI_RE.search(text):
+        return True
+    return bool(_NON_ENGLISH_RE.search(text.lower()))
 
 
-_LANG_DIRECTIVES: dict[str, str] = {
-    "english": (
-        "LANGUAGE OVERRIDE -- MANDATORY: The user wrote in English. "
-        "Your reply MUST be in PURE English only. "
-        "Do NOT use any Hindi, Marathi, Hinglish, or Minglish words. "
-        "Not even one. Respond exactly like a close English-speaking friend."
-    ),
-    "marathi": (
-        "LANGUAGE OVERRIDE -- MANDATORY: The user wrote in Marathi/Minglish. "
-        "Your reply MUST be in Marathi Minglish (Roman script) only. "
-        "Do NOT use Hindi words. Respond like a close Marathi-speaking friend."
-    ),
-    "hindi": (
-        "LANGUAGE OVERRIDE -- MANDATORY: The user wrote in Hindi/Hinglish. "
-        "Your reply MUST be in Hindi/Hinglish only. "
-        "Do NOT use Marathi words. Respond like a close Hindi-speaking friend."
-    ),
-}
+_ENGLISH_ONLY_DIRECTIVE = (
+    "LANGUAGE OVERRIDE -- MANDATORY: Always reply in pure English ONLY. "
+    "Do NOT use any Marathi, Hindi, Minglish, or Hinglish words."
+)
+
+_NON_ENGLISH_DIRECTIVE = (
+    "LANGUAGE OVERRIDE -- MANDATORY: The user sent words in Marathi, Hindi, or another non-English language. "
+    "Reply ONLY in polite, friendly English saying you didn't quite catch that because you only converse in English, "
+    "and ask them to rephrase in English. Do NOT reply in Marathi or Hindi."
+)
 
 
 def format_recent_history(history: list, limit: int = 3) -> str:
@@ -182,20 +162,11 @@ def build_messages(
         if user_profile.get('support_network'): profile_info += f"- Support Network: {user_profile.get('support_network')}\n"
         if user_profile.get('education'): profile_info += f"- Education: {user_profile.get('education')}\n"
 
-        # Gender-aware language instructions
+        # Gender-aware English pronoun hint
         if 'female' in gender or 'girl' in gender or 'she' in gender:
-            profile_info += (
-                "- GENDER LANGUAGE: This user is FEMALE. Use feminine grammatical forms:\n"
-                "  Marathi: 'kashi ahes' (not 'kasa ahes'), 'thaklis' (not 'thaklas'), 'geli' (not 'gela')\n"
-                "  Hindi: 'kaisi hai' (not 'kaisa hai'), 'thak gayi' (not 'thak gaya')\n"
-                "  English: use 'she/her' if referring to them.\n"
-            )
+            profile_info += "- Pronouns: use 'she/her' if referring to the user in the third person.\n"
         elif 'male' in gender or 'boy' in gender or 'he' in gender:
-            profile_info += (
-                "- GENDER LANGUAGE: This user is MALE. Use masculine grammatical forms:\n"
-                "  Marathi: 'kasa ahes' (not 'kashi ahes'), 'thaklas' (not 'thaklis')\n"
-                "  Hindi: 'kaisa hai' (not 'kaisi hai'), 'thak gaya' (not 'thak gayi')\n"
-            )
+            profile_info += "- Pronouns: use 'he/him' if referring to the user in the third person.\n"
 
         profile_info += "Use this profile to deeply personalize responses. Do NOT mention you are reading a profile.\n"
         dynamic_system_prompt += profile_info
@@ -213,6 +184,8 @@ def build_messages(
         if empathy_context: context_block += f"[Empathy examples]: {empathy_context}\n"
         if knowledge_context: context_block += f"[Related info]: {knowledge_context}\n"
 
+    lang_directive = _NON_ENGLISH_DIRECTIVE if is_non_english(user_message) else _ENGLISH_ONLY_DIRECTIVE
+
     user_prompt = f"""\
 Here's the conversation so far:
 {recent_history or "(No prior turns.)"}
@@ -220,7 +193,7 @@ Here's the conversation so far:
 The person just said:
 "{user_message}"
 {context_block}
-{_LANG_DIRECTIVES[_detect_language(user_message)]}
+{lang_directive}
 Reply as a close friend -- SHORT (max 2 sentences + 1 emoji). If they are stressed, validate in 1 line + suggest 1 small action. Include at least 1 emoji. No essays.
 """
 

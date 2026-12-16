@@ -7,7 +7,7 @@ Features:
   1. Hugging Face InferenceClient wrapper with transparent error handling.
   2. Automatic 401 Unauthorized / expired token detection and offline switch.
   3. Offline Mock LLM mode for seamless local development without external APIs.
-  4. Context-aware generation respecting Elora persona (warm, chill, Indian student context, 1-2 emojis).
+  4. Context-aware generation respecting Elora persona (warm, chill, English-only, 1-2 emojis).
   5. Built-in support for safety crisis severity evaluation in both live and offline modes.
   6. Token verification helper and health status reporting.
 """
@@ -122,40 +122,32 @@ class MockInferenceClient:
         else:
             return MockChatCompletionResponse("IGNORE")
 
+    @staticmethod
+    def _extract_user_utterance(raw_content: str) -> str:
+        """Extract original user message when wrapped by prompt_builder.build_messages."""
+        m = re.search(
+            r'The person just said:\n"(.*?)"\n(?:\nBackground context|LANGUAGE OVERRIDE)',
+            raw_content,
+            re.DOTALL,
+        )
+        return m.group(1).strip() if m else raw_content.strip()
+
     def _generate_chat_reply(self, messages: list[dict]) -> str:
-        """Generates a warm, friend-like response following Elora's persona."""
-        user_message = messages[-1].get("content", "").strip()
+        """Generates a warm, friend-like English response following Elora's persona."""
+        from src.rag.prompt_builder import is_non_english
+
+        raw_content = messages[-1].get("content", "")
+        user_message = self._extract_user_utterance(raw_content)
         user_lower = user_message.lower()
 
-        # Extract system prompt context (e.g. knowledge snippets, profile)
-        system_text = messages[0].get("content", "") if len(messages) > 1 else ""
+        # Politely inform user when non-English (e.g. Marathi/Hindi) text is sent
+        if is_non_english(user_message):
+            return (
+                "Sorry, I didn't quite catch that — I only converse in English right now 😊 "
+                "Could you please rephrase that in English?"
+            )
 
-        # Language Detection: Marathi Minglish, Hindi/Hinglish, or English
-        marathi_markers = ["kasa ahes", "tras", "aaj mast", "mala", "kiti", "bhau", "sang", "chal", "kay challay"]
-        hindi_markers = ["yaar", "bohot", "tension", "dimag", "kya karu", "nahi", "batao", "suno", "bhai", "lag raha", "kuch"]
-
-        is_marathi = any(m in user_lower for m in marathi_markers)
-        is_hindi = any(h in user_lower for h in hindi_markers)
-
-        # ── 1. Marathi Minglish Responses ─────────────────────────────────────
-        if is_marathi:
-            if re.search(r"\b(tras|tension|exam|stress|abhyas)\b", user_lower):
-                return "Arey, khup tras hoto ka exams cha? 📚 Ekdum sagla karaycha prayatna nako karu. Thoda thoda kar ani madhe chaha pi. Tu naki karshil 💪."
-            if re.search(r"\b(hi|hello|hey|kasa|ahes)\b", user_lower):
-                return "Arey hey! 😊 Kasa ahes? Aajcha divas kasa challay?"
-            return "Me ahe na ithe aikayla 🫂. Thoda shant ho ani sang kay zalay."
-
-        # ── 2. Hindi / Hinglish Responses ─────────────────────────────────────
-        if is_hindi:
-            if re.search(r"\b(exam|stress|tension|syllabus|padhai)\b", user_lower):
-                return "Yaar, exam ka stress sach me bohot exhausting hota hai 📚. Ek saath sab kuch mat socho — bas agle aadhe ghante ek topic uthao, fir 5 min ka break lo. Tu sambhal lega, load mat le 💪."
-            if re.search(r"\b(anxiety|dar|darr|overthink)\b", user_lower):
-                return "Ek gehri saans le mere saath 🫂. 4 second andar, 4 second hold, aur dheere se bahar. Itna overthink mat kar, main yahin hoon sunne ke liye."
-            if re.search(r"\b(hi|hello|hey|kaisa|kaise|kese)\b", user_lower):
-                return "Hey! 😊 Kaisa hai? Sab theek chal raha hai?"
-            return "Sun, main yahin hoon tere saath 🫂. Jo bhi dimag me chal raha hai, bol de. Sab theek ho jayega."
-
-        # ── 3. English Responses ──────────────────────────────────────────────
+        # ── English Responses ─────────────────────────────────────────────────
 
         # Small Talk / Casual acknowledgments
         if user_lower in ["ok", "okay", "cool", "nice", "lol", "haha", "wow", "great", "thanks", "thank you"]:
@@ -169,7 +161,7 @@ class MockInferenceClient:
             return random.choice(casual_replies)
 
         # Greetings
-        if re.search(r"^(hi|hello|hey|yo|sup|good morning|good evening|namaste)(\b|[!.,?])", user_lower):
+        if re.search(r"^(hi|hello|hey|yo|sup|good morning|good evening)(\b|[!.,?])", user_lower):
             greetings = [
                 "Hey! 😊 Good to hear from you. How are you holding up today?",
                 "Hey there! ✨ What's on your mind right now?",
@@ -178,18 +170,18 @@ class MockInferenceClient:
             return random.choice(greetings)
 
         # Bot identity / questions about Elora
-        if any(w in user_lower for w in ["who are you", "what are you", "what can you do", "introduce yourself"]):
+        if re.search(r"(?<!\w)(?:who are you|what are you|what can you do|introduce yourself)(?!\w)", user_lower):
             return (
                 "I'm Elora, your wellness ally and friend! 😊 Think of me as a chill, 24/7 college buddy "
                 "you can talk to whenever you're stressed, feeling overwhelmed, or just need to vent. "
                 "I'm always right here for you 🫂."
             )
 
-        if any(w in user_lower for w in ["how are you", "how are you doing", "how r u"]):
+        if re.search(r"(?<!\w)(?:how are you doing|how are you|how r u)(?!\w)", user_lower):
             return "I'm doing well, thank you for asking! 😊 More importantly, how are you feeling today?"
 
         # Exam / Academic Stress
-        if any(w in user_lower for w in ["exam", "exams", "study", "studying", "syllabus", "assignment", "grades", "marks", "college", "test", "fail", "deadline"]):
+        if re.search(r"(?<!\w)(?:exams?|studying|study|syllabus|assignment|grades|marks|college|test|fail|deadline)(?!\w)", user_lower):
             return (
                 "Exam pressure can feel so overwhelming, especially when the syllabus piles up 📚. "
                 "Try not to look at the entire mountain at once. Pick just one manageable chunk for the next "
@@ -198,7 +190,7 @@ class MockInferenceClient:
             )
 
         # Anxiety / Panic / Overthinking
-        if any(w in user_lower for w in ["anxious", "anxiety", "panic", "overthinking", "nervous", "scared", "worried", "heart racing", "overwhelmed", "spiraling"]):
+        if re.search(r"(?<!\w)(?:anxious|anxiety|panic|overthinking|nervous|scared|worried|heart racing|overwhelmed|spiraling)(?!\w)", user_lower):
             return (
                 "Hey, let's take a slow pause together right now 🫂. Place a hand on your chest and take a "
                 "gentle, deep breath in for 4 seconds... hold for 4... and release slowly for 4. "
@@ -207,7 +199,7 @@ class MockInferenceClient:
             )
 
         # Loneliness / Relationships
-        if any(w in user_lower for w in ["lonely", "alone", "no friends", "friend", "fight", "breakup", "relationship", "left out", "isolated", "nobody"]):
+        if re.search(r"(?<!\w)(?:lonely|alone|no friends|friend|fight|breakup|relationship|left out|isolated|nobody)(?!\w)", user_lower):
             return (
                 "Feeling disconnected or lonely in college really stings, and it's completely valid that it's getting to you 🫂. "
                 "Please know you aren't invisible, and your feelings matter. "
@@ -215,7 +207,7 @@ class MockInferenceClient:
             )
 
         # Sleep / Insomnia / Burnout
-        if any(w in user_lower for w in ["sleep", "insomnia", "tired", "exhausted", "can't sleep", "awake", "burnout", "drained"]):
+        if re.search(r"(?<!\w)(?:sleep|insomnia|tired|exhausted|can't sleep|awake|burnout|drained)(?!\w)", user_lower):
             return (
                 "Late nights when sleep just won't come are so frustrating 🌙. "
                 "Instead of forcing yourself to sleep, maybe turn down the lights, put the phone aside, "
@@ -224,7 +216,7 @@ class MockInferenceClient:
             )
 
         # Coping Techniques / Factual Knowledge
-        if any(w in user_lower for w in ["coping", "technique", "grounding", "exercise", "breathe", "strategy", "help me relax", "calm down"]):
+        if re.search(r"(?<!\w)(?:coping|technique|grounding|exercise|breathe|strategy|help me relax|calm down)(?!\w)", user_lower):
             return (
                 "Here's a quick grounding exercise that works wonders when things feel too intense: the 5-4-3-2-1 technique ✨.\n"
                 "Look around your room and name:\n"
