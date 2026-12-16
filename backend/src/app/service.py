@@ -23,7 +23,7 @@ from dotenv import load_dotenv
 from huggingface_hub import InferenceClient
 
 from src.app import rag_logging as app_logging
-from src.rag import retriever, prompt_builder, router, safety, memory_extractor
+from src.rag import retriever, prompt_builder, router, safety
 from src.rag.embeddings import get_embedding_function
 from src.app import vector_db as app_vector_db
 from src.app.llm_client import get_llm_client, get_llm_status, verify_hf_token
@@ -92,10 +92,6 @@ def chat_logic(user_message: str, history: list, user_profile=None, today=None) 
     -------
     The assistant reply string.
     """
-    from datetime import datetime as _dt
-    if today is None:
-        today = _dt.utcnow()
-
     empathy_col, knowledge_col = _get_collections()
 
     try:
@@ -142,19 +138,6 @@ def chat_logic(user_message: str, history: list, user_profile=None, today=None) 
             is_safe = True
             intent = "support_only"
 
-    # ── Step 1.5: Extract & persist life events from user message ─────────────
-    uid = user_profile.get("uid") if user_profile else None
-    if uid:
-        detected = memory_extractor.extract_events(user_message, today=today)
-        if detected:
-            app_vector_db.update_life_events(uid, detected)
-
-    # ── Step 1.6: Build proactive context from stored life events ─────────────
-    proactive_ctx = None
-    if uid:
-        life_events = app_vector_db.get_life_events(uid)
-        proactive_ctx = memory_extractor.get_proactive_context(life_events, today=today)
-
     # ── Step 2: Retrieval ─────────────────────────────────────────────────────
     if intent == "greeting":
         # Skip intensive retrieval for greetings to avoid over-empathizing
@@ -174,8 +157,7 @@ def chat_logic(user_message: str, history: list, user_profile=None, today=None) 
     empathy_ctx = retriever.render_empathy_context(empathy_items)
     knowledge_ctx = retriever.render_knowledge_context(knowledge_items)
     messages = prompt_builder.build_messages(
-        user_message, history, empathy_ctx, knowledge_ctx, user_profile,
-        proactive_context=proactive_ctx
+        user_message, history, empathy_ctx, knowledge_ctx, user_profile
     )
 
     # ── Step 4: Generation ────────────────────────────────────────────────────

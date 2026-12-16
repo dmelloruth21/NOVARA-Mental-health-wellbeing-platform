@@ -130,7 +130,6 @@ def build_messages(
     empathy_context: str,
     knowledge_context: str,
     user_profile=None,
-    proactive_context: str = None,
 ) -> list[dict]:
     """
     Assemble the full message list for the LLM.
@@ -142,7 +141,6 @@ def build_messages(
     empathy_context   : Pre-rendered empathy examples string.
     knowledge_context : Pre-rendered knowledge snippets string.
     user_profile      : The user's database profile (optional).
-    proactive_context : Optional hint for proactive check-in (e.g. exam period ongoing).
 
     Returns
     -------
@@ -170,13 +168,6 @@ def build_messages(
 
         profile_info += "Use this profile to deeply personalize responses. Do NOT mention you are reading a profile.\n"
         dynamic_system_prompt += profile_info
-
-    # Inject proactive life-event check-in hint if present
-    if proactive_context:
-        dynamic_system_prompt += (
-            f"\n\n--- PROACTIVE FRIEND CONTEXT (weave naturally, do NOT repeat verbatim) ---\n"
-            f"{proactive_context}\n"
-        )
 
     context_block = ""
     if empathy_context or knowledge_context:
