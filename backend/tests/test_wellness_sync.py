@@ -346,6 +346,138 @@ def test_active_firestore_error_returns_503_without_local_split_brain(tmp_path, 
     assert local_store.list_all_items(TEST_UID) == []
 
 
+class _FakeSnap:
+    def __init__(self, data):
+        self._data = data
+        self.exists = data is not None
+
+    def to_dict(self):
+        return dict(self._data) if self._data is not None else None
+
+
+class _FakeDocRef:
+    def __init__(self, store, path):
+        self._store = store
+        self._path = path
+
+    def get(self):
+        return _FakeSnap(self._store.get(self._path))
+
+
+class _FakeItemsCollection:
+    def __init__(self, store, prefix):
+        self._store = store
+        self._prefix = prefix
+
+    def document(self, doc_id):
+        return _FakeDocRef(self._store, f"{self._prefix}/items/{doc_id}")
+
+
+class _FakeUserDoc:
+    def __init__(self, store, uid):
+        self._store = store
+        self._uid = uid
+        self._path = f"wellness/{uid}"
+
+    def get(self):
+        return _FakeSnap(self._store.get(self._path))
+
+    def collection(self, name):
+        assert name == "items"
+        return _FakeItemsCollection(self._store, self._path)
+
+
+class _FakeBatch:
+    def __init__(self, store, commit_sizes):
+        self._store = store
+        self._commit_sizes = commit_sizes
+        self._ops = []
+
+    def set(self, doc_ref, data, merge=False):
+        self._ops.append((doc_ref._path, data, merge))
+
+    def commit(self):
+        if len(self._ops) > 500:
+            raise ValueError(f"Firestore batch limit exceeded: {len(self._ops)} > 500")
+        self._commit_sizes.append(len(self._ops))
+        for path, data, merge in self._ops:
+            if merge and path in self._store:
+                self._store[path] = {**self._store[path], **data}
+            else:
+                self._store[path] = dict(data)
+
+
+class _FakeFirestore:
+    def __init__(self):
+        self.store = {}
+        self.commit_sizes = []
+
+    def collection(self, name):
+        assert name == "wellness"
+        return self
+
+    def document(self, uid):
+        return _FakeUserDoc(self.store, uid)
+
+    def batch(self):
+        return _FakeBatch(self.store, self.commit_sizes)
+
+
+def test_firestore_push_same_item_twice_preserves_both_fields(monkeypatch):
+    fake_fs = _FakeFirestore()
+    monkeypatch.setattr(wellness_service, "get_firestore_client", lambda: fake_fs)
+
+    res = client.post("/api/wellness/sync", json={
+        "client_mutation_id": "mut-same-item-twice",
+        "mutations": [
+            {
+                "kind": "planner",
+                "item_id": "task-1",
+                "action": "upsert",
+                "data": {"text": "Study Physics", "completed": False},
+                "client_timestamp": 1000,
+            },
+            {
+                "kind": "planner",
+                "item_id": "task-1",
+                "action": "upsert",
+                "data": {"completed": True},
+                "client_timestamp": 1001,
+            },
+        ],
+    }, headers=AUTH_HEADERS)
+
+    assert res.status_code == 200
+    saved = fake_fs.store[f"wellness/{TEST_UID}/items/planner:task-1"]
+    assert saved["data"]["text"] == "Study Physics"
+    assert saved["data"]["completed"] is True
+
+
+def test_firestore_push_chunks_over_500_mutations(monkeypatch):
+    fake_fs = _FakeFirestore()
+    monkeypatch.setattr(wellness_service, "get_firestore_client", lambda: fake_fs)
+
+    mutations = [
+        {
+            "kind": "planner",
+            "item_id": f"task-{i}",
+            "action": "upsert",
+            "data": {"text": f"Task {i}", "completed": False},
+            "client_timestamp": 1000 + i,
+        }
+        for i in range(550)
+    ]
+
+    res = client.post("/api/wellness/sync", json={
+        "client_mutation_id": "mut-550",
+        "mutations": mutations,
+    }, headers=AUTH_HEADERS)
+
+    assert res.status_code == 200
+    assert fake_fs.commit_sizes == [400, 151]
+    assert len([k for k in fake_fs.store if "/items/" in k]) == 550
+
+
 if __name__ == "__main__":
     setup_function()
     test_wellness_empty_initial_sync()

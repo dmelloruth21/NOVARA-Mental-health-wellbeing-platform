@@ -335,13 +335,77 @@ def pull_sync(uid: str, since_rev: int = 0, cursor_id: Optional[str] = None, lim
     }
 
 
+_FIRESTORE_BATCH_SIZE = 400
+
+
+def _apply_mutation_to_doc(
+    existing: Optional[dict],
+    mut: WellnessMutation,
+    client_mutation_id: str,
+    new_rev: int,
+    now_ms: int,
+) -> Optional[dict]:
+    """Apply a single mutation onto an existing doc state using per-field LWW."""
+    full_id = f"{mut.kind}:{mut.item_id}"
+    existing_data = dict(existing.get("data", {})) if existing else {}
+    existing_meta = {
+        k: dict(v) for k, v in (existing.get("field_meta", {}) if existing else {}).items()
+    }
+
+    if mut.action == "upsert":
+        incoming_data = mut.data or {}
+        incoming_meta = mut.field_meta or {}
+
+        for k, val in incoming_data.items():
+            in_ts = incoming_meta.get(k, {}).get("ts", mut.client_timestamp)
+            ex_ts = existing_meta.get(k, {}).get("ts", 0)
+            if in_ts >= ex_ts:
+                existing_data[k] = val
+                existing_meta[k] = {
+                    "ts": in_ts,
+                    "op_id": incoming_meta.get(k, {}).get("op_id", client_mutation_id),
+                }
+
+        return {
+            "id": mut.item_id,
+            "kind": mut.kind,
+            "full_id": full_id,
+            "data": existing_data,
+            "field_meta": existing_meta,
+            "rev": new_rev,
+            "deleted": False,
+            "updated_at": now_ms,
+        }
+
+    if mut.action == "delete":
+        del_ts = mut.client_timestamp
+        ex_del_ts = existing_meta.get("deleted", {}).get("ts", 0)
+        if del_ts >= ex_del_ts:
+            existing_meta["deleted"] = {
+                "ts": del_ts,
+                "op_id": client_mutation_id,
+            }
+            return {
+                "id": mut.item_id,
+                "kind": mut.kind,
+                "full_id": full_id,
+                "data": existing_data,
+                "field_meta": existing_meta,
+                "rev": new_rev,
+                "deleted": True,
+                "updated_at": now_ms,
+            }
+
+    return None
+
+
 def push_sync(uid: str, req: SyncPushRequest) -> dict:
     """
     Applies incoming mutations with:
       - Request-level idempotency via client_mutation_id
       - Last-Write-Wins (LWW) conflict resolution per field
       - Clock skew protection (clamping drift > 60s)
-      - Atomic revision increment
+      - Atomic revision increment (staged per item, chunked <= 400 ops per Firestore batch)
     """
     now_ms = int(time.time() * 1000)
     now_iso = datetime.utcnow().isoformat()
@@ -368,73 +432,50 @@ def push_sync(uid: str, req: SyncPushRequest) -> dict:
                 }
 
             new_rev = meta.get("rev", 0) + 1
-            batch = fs_db.batch()
             items_ref = meta_ref.collection("items")
+
+            # Stage mutations in-memory per full_id so repeated edits to the same item
+            # within one push build on the latest staged state instead of stale Firestore reads.
+            staged_docs: Dict[str, Optional[dict]] = {}
+            pending_writes: Dict[str, dict] = {}
 
             for mut in req.mutations:
                 full_id = f"{mut.kind}:{mut.item_id}"
-                doc_ref = items_ref.document(full_id)
-                doc_snap = doc_ref.get()
-                existing = doc_snap.to_dict() if doc_snap.exists else None
+                if full_id not in staged_docs:
+                    doc_snap = items_ref.document(full_id).get()
+                    staged_docs[full_id] = doc_snap.to_dict() if doc_snap.exists else None
 
-                existing_data = existing.get("data", {}) if existing else {}
-                existing_meta = existing.get("field_meta", {}) if existing else {}
+                updated_doc = _apply_mutation_to_doc(
+                    staged_docs[full_id],
+                    mut,
+                    req.client_mutation_id,
+                    new_rev,
+                    now_ms,
+                )
+                if updated_doc is not None:
+                    staged_docs[full_id] = updated_doc
+                    pending_writes[full_id] = updated_doc
 
-                if mut.action == "upsert":
-                    incoming_data = mut.data or {}
-                    incoming_meta = mut.field_meta or {}
-
-                    # LWW per field
-                    for k, val in incoming_data.items():
-                        in_ts = incoming_meta.get(k, {}).get("ts", mut.client_timestamp)
-                        ex_ts = existing_meta.get(k, {}).get("ts", 0)
-                        if in_ts >= ex_ts:
-                            existing_data[k] = val
-                            existing_meta[k] = {
-                                "ts": in_ts,
-                                "op_id": incoming_meta.get(k, {}).get("op_id", req.client_mutation_id)
-                            }
-
-                    item_payload = {
-                        "id": mut.item_id,
-                        "kind": mut.kind,
-                        "full_id": full_id,
-                        "data": existing_data,
-                        "field_meta": existing_meta,
-                        "rev": new_rev,
-                        "deleted": False,
-                        "updated_at": now_ms,
-                    }
-                    batch.set(doc_ref, item_payload)
-
-                elif mut.action == "delete":
-                    del_ts = mut.client_timestamp
-                    ex_del_ts = existing_meta.get("deleted", {}).get("ts", 0)
-                    if del_ts >= ex_del_ts:
-                        existing_meta["deleted"] = {
-                            "ts": del_ts,
-                            "op_id": req.client_mutation_id
-                        }
-                        item_payload = {
-                            "id": mut.item_id,
-                            "kind": mut.kind,
-                            "full_id": full_id,
-                            "data": existing_data,
-                            "field_meta": existing_meta,
-                            "rev": new_rev,
-                            "deleted": True,
-                            "updated_at": now_ms,
-                        }
-                        batch.set(doc_ref, item_payload)
-
-            # Update metadata
+            # Commit in chunks of <= 400 writes (well below Firestore's 500-op batch limit)
             meta_update = {
                 "rev": new_rev,
                 "last_synced_at": now_iso,
                 "last_client_mutation_id": req.client_mutation_id,
             }
-            batch.set(meta_ref, meta_update, merge=True)
-            batch.commit()
+            write_entries = list(pending_writes.items())
+            if not write_entries:
+                batch = fs_db.batch()
+                batch.set(meta_ref, meta_update, merge=True)
+                batch.commit()
+            else:
+                for i in range(0, len(write_entries), _FIRESTORE_BATCH_SIZE):
+                    chunk = write_entries[i:i + _FIRESTORE_BATCH_SIZE]
+                    batch = fs_db.batch()
+                    for full_id, item_payload in chunk:
+                        batch.set(items_ref.document(full_id), item_payload)
+                    if i + _FIRESTORE_BATCH_SIZE >= len(write_entries):
+                        batch.set(meta_ref, meta_update, merge=True)
+                    batch.commit()
 
             return {
                 "status": "ok",
@@ -459,53 +500,11 @@ def push_sync(uid: str, req: SyncPushRequest) -> dict:
     for mut in req.mutations:
         full_id = f"{mut.kind}:{mut.item_id}"
         existing = _local_store.get_item(uid, full_id)
-        existing_data = existing.get("data", {}) if existing else {}
-        existing_meta = existing.get("field_meta", {}) if existing else {}
-
-        if mut.action == "upsert":
-            incoming_data = mut.data or {}
-            incoming_meta = mut.field_meta or {}
-            for k, val in incoming_data.items():
-                in_ts = incoming_meta.get(k, {}).get("ts", mut.client_timestamp)
-                ex_ts = existing_meta.get(k, {}).get("ts", 0)
-                if in_ts >= ex_ts:
-                    existing_data[k] = val
-                    existing_meta[k] = {
-                        "ts": in_ts,
-                        "op_id": incoming_meta.get(k, {}).get("op_id", req.client_mutation_id)
-                    }
-
-            item_payload = {
-                "id": mut.item_id,
-                "kind": mut.kind,
-                "full_id": full_id,
-                "data": existing_data,
-                "field_meta": existing_meta,
-                "rev": new_rev,
-                "deleted": False,
-                "updated_at": now_ms,
-            }
-            _local_store.save_item(uid, full_id, item_payload)
-
-        elif mut.action == "delete":
-            del_ts = mut.client_timestamp
-            ex_del_ts = existing_meta.get("deleted", {}).get("ts", 0)
-            if del_ts >= ex_del_ts:
-                existing_meta["deleted"] = {
-                    "ts": del_ts,
-                    "op_id": req.client_mutation_id
-                }
-                item_payload = {
-                    "id": mut.item_id,
-                    "kind": mut.kind,
-                    "full_id": full_id,
-                    "data": existing_data,
-                    "field_meta": existing_meta,
-                    "rev": new_rev,
-                    "deleted": True,
-                    "updated_at": now_ms,
-                }
-                _local_store.save_item(uid, full_id, item_payload)
+        updated_doc = _apply_mutation_to_doc(
+            existing, mut, req.client_mutation_id, new_rev, now_ms
+        )
+        if updated_doc is not None:
+            _local_store.save_item(uid, full_id, updated_doc)
 
     meta["rev"] = new_rev
     meta["last_synced_at"] = now_iso
