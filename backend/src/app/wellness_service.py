@@ -191,26 +191,41 @@ class LocalWellnessStore:
 # 20,000 deletes/day, 1 GiB stored data. Monitor usage in the Firebase Console
 # (Usage tab) if operating at scale; the local JSON fallback has no such limits.
 #
-# Rollback / Disablement: If Cloud Firestore becomes unreachable or needs to
-# be disabled, the backend automatically falls back to local JSON storage
-# (database/wellness_local/{uid}/) via LocalWellnessStore with zero downtime
-# and no code changes. The probe in get_firestore_client() below detects this
-# on the first wellness request and caches the result for the process lifetime.
+# Rollback / Disablement: If Cloud Firestore is not configured or its API is
+# disabled, the backend falls back to local JSON storage
+# (database/wellness_local/{uid}/) via LocalWellnessStore. Transient probe
+# failures expire after _FIRESTORE_RETRY_COOLDOWN_SEC so the server recovers
+# automatically without a restart. Once Firestore is active, runtime errors
+# return HTTP 503 instead of silently splitting writes across local JSON.
 
 _firestore_client = None
 _firestore_checked = False
 _firestore_available = False
+_firestore_last_attempt = 0.0
+_FIRESTORE_RETRY_COOLDOWN_SEC = 30.0
+
+
+def _raise_firestore_unavailable(op: str, exc: Exception) -> None:
+    print(f"⚠️ Firestore {op} error: {exc}")
+    raise HTTPException(
+        status_code=503,
+        detail="Cloud Firestore temporarily unavailable. Please retry.",
+    )
+
 
 def get_firestore_client():
     """
     Attempts to acquire the Firestore client via firebase_admin.
-    Checks connectivity once; if the Cloud Firestore API is disabled or
-    unavailable, gracefully falls back to the LocalWellnessStore.
+    If unavailable, caches the failure briefly (_FIRESTORE_RETRY_COOLDOWN_SEC)
+    before retrying so transient startup hiccups recover without a restart.
     """
-    global _firestore_client, _firestore_checked, _firestore_available
-    if _firestore_checked:
-        return _firestore_client if _firestore_available else None
+    global _firestore_client, _firestore_checked, _firestore_available, _firestore_last_attempt
+    if _firestore_available and _firestore_client is not None:
+        return _firestore_client
+    if _firestore_checked and (time.monotonic() - _firestore_last_attempt) < _FIRESTORE_RETRY_COOLDOWN_SEC:
+        return None
 
+    _firestore_last_attempt = time.monotonic()
     try:
         import firebase_admin
         from firebase_admin import firestore
@@ -285,7 +300,7 @@ def pull_sync(uid: str, since_rev: int = 0, cursor_id: Optional[str] = None, lim
                 "rev": current_rev,
             }
         except Exception as e:
-            print(f"Firestore pull error: {e}. Falling back to local store.")
+            _raise_firestore_unavailable("pull", e)
 
     # Local fallback
     meta = _local_store.get_metadata(uid)
@@ -427,7 +442,7 @@ def push_sync(uid: str, req: SyncPushRequest) -> dict:
                 "server_time": now_ms,
             }
         except Exception as e:
-            print(f"Firestore push error: {e}. Falling back to local store.")
+            _raise_firestore_unavailable("push", e)
 
     # Local Fallback
     meta = _local_store.get_metadata(uid)
@@ -514,10 +529,13 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
 
     meta = None
     if fs_db:
-        meta_ref = fs_db.collection("wellness").document(uid)
-        meta_snap = meta_ref.get()
-        if meta_snap.exists and meta_snap.get("legacy_imported"):
-            return {"status": "already_imported", "count": 0}
+        try:
+            meta_ref = fs_db.collection("wellness").document(uid)
+            meta_snap = meta_ref.get()
+            if meta_snap.exists and meta_snap.get("legacy_imported"):
+                return {"status": "already_imported", "count": 0}
+        except Exception as e:
+            _raise_firestore_unavailable("legacy import check", e)
     else:
         meta = _local_store.get_metadata(uid)
         if meta.get("legacy_imported"):
@@ -641,7 +659,7 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
 
             return {"status": "imported", "count": total_count, "rev": 1}
         except Exception as e:
-            print(f"Firestore legacy import error: {e}. Falling back to local store.")
+            _raise_firestore_unavailable("legacy import", e)
 
     # Local fallback
     for item in items_to_import:
@@ -677,7 +695,7 @@ def delete_all_wellness(uid: str) -> dict:
 
             meta_ref.delete()
         except Exception as e:
-            print(f"Firestore delete error: {e}")
+            _raise_firestore_unavailable("delete", e)
 
     _local_store.delete_all(uid)
     return {"status": "deleted"}

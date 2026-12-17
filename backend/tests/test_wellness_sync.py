@@ -254,6 +254,98 @@ def test_path_traversal_rejected_in_sync_and_store(tmp_path):
         store.get_item("user1", "planner:../../evil")
 
 
+def test_firestore_client_retries_after_cooldown(monkeypatch):
+    import firebase_admin
+    from firebase_admin import firestore as fb_firestore
+
+    orig_client = wellness_service._firestore_client
+    orig_checked = wellness_service._firestore_checked
+    orig_avail = wellness_service._firestore_available
+    orig_last = wellness_service._firestore_last_attempt
+
+    class FlakyClient:
+        attempts = 0
+
+        def collection(self, _name):
+            return self
+
+        def document(self, _id):
+            return self
+
+        def get(self):
+            FlakyClient.attempts += 1
+            if FlakyClient.attempts == 1:
+                raise RuntimeError("Transient startup outage")
+            return None
+
+    fake_now = [100.0]
+    try:
+        wellness_service._firestore_client = None
+        wellness_service._firestore_checked = False
+        wellness_service._firestore_available = False
+        wellness_service._firestore_last_attempt = 0.0
+
+        monkeypatch.setattr(firebase_admin, "_apps", {"[DEFAULT]": object()})
+        monkeypatch.setattr(fb_firestore, "client", lambda: FlakyClient())
+        monkeypatch.setattr(wellness_service.time, "monotonic", lambda: fake_now[0])
+
+        # First attempt fails -> returns None and caches briefly
+        assert wellness_service.get_firestore_client() is None
+        assert FlakyClient.attempts == 1
+
+        # Within cooldown -> does not re-probe
+        fake_now[0] = 110.0
+        assert wellness_service.get_firestore_client() is None
+        assert FlakyClient.attempts == 1
+
+        # After cooldown -> retries and recovers automatically
+        fake_now[0] = 135.0
+        recovered = wellness_service.get_firestore_client()
+        assert recovered is not None
+        assert FlakyClient.attempts == 2
+    finally:
+        wellness_service._firestore_client = orig_client
+        wellness_service._firestore_checked = orig_checked
+        wellness_service._firestore_available = orig_avail
+        wellness_service._firestore_last_attempt = orig_last
+
+
+def test_active_firestore_error_returns_503_without_local_split_brain(tmp_path, monkeypatch):
+    class BrokenFirestore:
+        def collection(self, _name):
+            raise RuntimeError("Firestore transient error")
+
+    local_store = wellness_service.LocalWellnessStore(base_dir=tmp_path)
+    monkeypatch.setattr(wellness_service, "_local_store", local_store)
+    monkeypatch.setattr(wellness_service, "get_firestore_client", lambda: BrokenFirestore())
+
+    pull_res = client.get("/api/wellness/sync", headers=AUTH_HEADERS)
+    assert pull_res.status_code == 503
+
+    push_res = client.post("/api/wellness/sync", json={
+        "client_mutation_id": "mut-503",
+        "mutations": [{
+            "kind": "planner",
+            "item_id": "task-503",
+            "action": "upsert",
+            "data": {"text": "Should not split to local", "completed": False},
+            "client_timestamp": 1000,
+        }],
+    }, headers=AUTH_HEADERS)
+    assert push_res.status_code == 503
+
+    legacy_res = client.post("/api/wellness/legacy-import", json={
+        "planner_tasks": [{"id": "1", "text": "x", "completed": False}],
+    }, headers=AUTH_HEADERS)
+    assert legacy_res.status_code == 503
+
+    del_res = client.delete("/api/wellness", headers=AUTH_HEADERS)
+    assert del_res.status_code == 503
+
+    # Ensure zero items leaked into LocalWellnessStore during Firestore errors
+    assert local_store.list_all_items(TEST_UID) == []
+
+
 if __name__ == "__main__":
     setup_function()
     test_wellness_empty_initial_sync()
