@@ -531,7 +531,8 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
         try:
             meta_ref = fs_db.collection("wellness").document(uid)
             meta_snap = meta_ref.get()
-            if meta_snap.exists and meta_snap.get("legacy_imported"):
+            meta = meta_snap.to_dict() if meta_snap.exists else {}
+            if meta.get("legacy_imported"):
                 return {"status": "already_imported", "count": 0}
         except Exception as e:
             _raise_firestore_unavailable("legacy import check", e)
@@ -540,6 +541,8 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
         if meta.get("legacy_imported"):
             return {"status": "already_imported", "count": 0}
 
+    current_rev = meta.get("rev", 0)
+    new_rev = current_rev + 1
     items_to_import: List[dict] = []
 
     # 1. Planner tasks
@@ -565,7 +568,7 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
                     "text": {"ts": now_ms, "op_id": "legacy_import"},
                     "completed": {"ts": now_ms, "op_id": "legacy_import"},
                 },
-                "rev": 1,
+                "rev": new_rev,
                 "deleted": False,
                 "updated_at": now_ms,
             })
@@ -590,7 +593,7 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
                     "text": {"ts": now_ms, "op_id": "legacy_import"},
                     "category": {"ts": now_ms, "op_id": "legacy_import"},
                 },
-                "rev": 1,
+                "rev": new_rev,
                 "deleted": False,
                 "updated_at": now_ms,
             })
@@ -609,7 +612,7 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
                 "full_id": full_id,
                 "data": {"text": text},
                 "field_meta": {"text": {"ts": now_ms, "op_id": "legacy_import"}},
-                "rev": 1,
+                "rev": new_rev,
                 "deleted": False,
                 "updated_at": now_ms,
             })
@@ -631,46 +634,60 @@ def legacy_import(uid: str, req: LegacyImportRequest) -> dict:
                 "full_id": full_id,
                 "data": {"track_id": tid_clean, "favorited": True},
                 "field_meta": {"favorited": {"ts": now_ms, "op_id": "legacy_import"}},
-                "rev": 1,
+                "rev": new_rev,
                 "deleted": False,
                 "updated_at": now_ms,
             })
 
-    total_count = len(items_to_import)
-
     if fs_db:
         try:
-            # Batch writes in chunks of 400
-            chunk_size = 400
-            for i in range(0, total_count, chunk_size):
-                chunk = items_to_import[i:i + chunk_size]
-                batch = fs_db.batch()
-                for item in chunk:
-                    doc_ref = meta_ref.collection("items").document(item["full_id"])
-                    batch.set(doc_ref, item)
-                batch.commit()
+            items_ref = meta_ref.collection("items")
+            # Do not overwrite items that already exist on another synced device
+            items_to_write = [
+                item for item in items_to_import
+                if not items_ref.document(item["full_id"]).get().exists
+            ]
+            effective_rev = new_rev if items_to_write else max(current_rev, 1)
 
-            meta_ref.set({
-                "rev": 1,
+            meta_update = {
+                "rev": effective_rev,
                 "last_synced_at": datetime.utcnow().isoformat(),
                 "legacy_imported": True,
-            }, merge=True)
+            }
 
-            return {"status": "imported", "count": total_count, "rev": 1}
+            if not items_to_write:
+                batch = fs_db.batch()
+                batch.set(meta_ref, meta_update, merge=True)
+                batch.commit()
+            else:
+                for i in range(0, len(items_to_write), _FIRESTORE_BATCH_SIZE):
+                    chunk = items_to_write[i:i + _FIRESTORE_BATCH_SIZE]
+                    batch = fs_db.batch()
+                    for item in chunk:
+                        batch.set(items_ref.document(item["full_id"]), item)
+                    if i + _FIRESTORE_BATCH_SIZE >= len(items_to_write):
+                        batch.set(meta_ref, meta_update, merge=True)
+                    batch.commit()
+
+            return {"status": "imported", "count": len(items_to_write), "rev": effective_rev}
         except Exception as e:
             _raise_firestore_unavailable("legacy import", e)
 
     # Local fallback
+    written_count = 0
     for item in items_to_import:
-        _local_store.save_item(uid, item["full_id"], item)
+        if _local_store.get_item(uid, item["full_id"]) is None:
+            _local_store.save_item(uid, item["full_id"], item)
+            written_count += 1
 
+    effective_rev = new_rev if written_count > 0 else max(current_rev, 1)
     local_meta = _local_store.get_metadata(uid)
-    local_meta["rev"] = max(local_meta.get("rev", 0), 1)
+    local_meta["rev"] = effective_rev
     local_meta["last_synced_at"] = datetime.utcnow().isoformat()
     local_meta["legacy_imported"] = True
     _local_store.save_metadata(uid, local_meta)
 
-    return {"status": "imported", "count": total_count, "rev": local_meta["rev"]}
+    return {"status": "imported", "count": written_count, "rev": effective_rev}
 
 
 def delete_all_wellness(uid: str) -> dict:

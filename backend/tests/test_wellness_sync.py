@@ -478,6 +478,66 @@ def test_firestore_push_chunks_over_500_mutations(monkeypatch):
     assert len([k for k in fake_fs.store if "/items/" in k]) == 550
 
 
+def test_firestore_legacy_import_does_not_regress_higher_rev(monkeypatch):
+    fake_fs = _FakeFirestore()
+    # Simulate an account that already synced 5 revisions on another device
+    fake_fs.store[f"wellness/{TEST_UID}"] = {"rev": 5, "last_client_mutation_id": "mut-5"}
+    fake_fs.store[f"wellness/{TEST_UID}/items/planner:existing-1"] = {
+        "id": "existing-1",
+        "kind": "planner",
+        "full_id": "planner:existing-1",
+        "data": {"text": "Cloud version", "completed": True},
+        "field_meta": {},
+        "rev": 5,
+        "deleted": False,
+        "updated_at": 5000,
+    }
+    monkeypatch.setattr(wellness_service, "get_firestore_client", lambda: fake_fs)
+
+    res = client.post("/api/wellness/legacy-import", json={
+        "planner_tasks": [
+            {"id": "existing-1", "text": "Stale local version", "completed": False},
+            {"id": "legacy-2", "text": "Imported task", "completed": False},
+        ],
+        "gratitudes": ["Grateful for today"],
+    }, headers=AUTH_HEADERS)
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "imported"
+    assert body["count"] == 2
+    assert body["rev"] == 6
+
+    assert fake_fs.store[f"wellness/{TEST_UID}"]["rev"] == 6
+    assert fake_fs.store[f"wellness/{TEST_UID}"]["legacy_imported"] is True
+    # Existing item must not be overwritten or downgraded
+    assert fake_fs.store[f"wellness/{TEST_UID}/items/planner:existing-1"]["data"]["text"] == "Cloud version"
+    assert fake_fs.store[f"wellness/{TEST_UID}/items/planner:existing-1"]["rev"] == 5
+    # Newly imported items receive rev == 6 so other devices can pull them
+    assert fake_fs.store[f"wellness/{TEST_UID}/items/planner:legacy-2"]["rev"] == 6
+
+
+def test_local_legacy_import_does_not_regress_higher_rev(tmp_path, monkeypatch):
+    local_store = wellness_service.LocalWellnessStore(base_dir=tmp_path)
+    local_store.save_metadata(TEST_UID, {
+        "rev": 4,
+        "last_synced_at": None,
+        "last_client_mutation_id": "mut-4",
+        "legacy_imported": False,
+    })
+    monkeypatch.setattr(wellness_service, "_local_store", local_store)
+    monkeypatch.setattr(wellness_service, "get_firestore_client", lambda: None)
+
+    res = client.post("/api/wellness/legacy-import", json={
+        "favorited_tracks": ["rain-1"],
+    }, headers=AUTH_HEADERS)
+
+    assert res.status_code == 200
+    assert res.json()["rev"] == 5
+    assert local_store.get_metadata(TEST_UID)["rev"] == 5
+    assert local_store.get_item(TEST_UID, "track:rain-1")["rev"] == 5
+
+
 if __name__ == "__main__":
     setup_function()
     test_wellness_empty_initial_sync()
