@@ -76,6 +76,16 @@ def _require_index(empathy_col: chromadb.Collection, knowledge_col: chromadb.Col
         )
 
 
+def _clean_reply(raw_text: str | None) -> str:
+    """Normalize horizontal spacing while preserving intentional line breaks."""
+    lines = [" ".join(line.split()) for line in (raw_text or "").splitlines()]
+    cleaned_lines: list[str] = []
+    for line in lines:
+        if line or (cleaned_lines and cleaned_lines[-1] != ""):
+            cleaned_lines.append(line)
+    return "\n".join(cleaned_lines).strip()
+
+
 # ── Main chat logic ───────────────────────────────────────────────────────────
 
 def chat_logic(user_message: str, history: list, user_profile=None, today=None) -> str:
@@ -167,9 +177,9 @@ def chat_logic(user_message: str, history: list, user_profile=None, today=None) 
             max_tokens=250, # Reduced from 400 for 40% faster generation
             temperature=0.7,
         )
-        ai_reply: str = " ".join(
-            response.choices[0].message.content.split()
-        )
+        ai_reply = _clean_reply(response.choices[0].message.content)
+        if not ai_reply:
+            raise ValueError("Empty LLM response")
     except Exception as exc:
         print(f"⚠️ [Service] Error during LLM generation: {exc}. Using empathetic fallback.")
         ai_reply = "I'm right here with you 🫂. It sounds like things have been feeling heavy. Take a slow, gentle breath — I'm listening whenever you want to share."

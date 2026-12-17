@@ -198,6 +198,37 @@ def test_get_llm_status_structure():
     assert "active_mode" in status
 
 
+def test_resilient_client_auth_state_isolated_per_instance():
+    """401 on one ResilientLLMClient instance must not disable live calls on another."""
+    from src.app.llm_client import MockChatCompletionResponse
+
+    bad_client = ResilientLLMClient(token="hf_InvalidBadToken401Test")
+    bad_client.chat_completion(messages=[{"role": "user", "content": "hi"}])
+    assert bad_client._auth_status is False
+
+    good_client = ResilientLLMClient(token="hf_FakeGoodToken")
+    assert good_client._auth_status is None
+
+    class FakeLive:
+        def chat_completion(self, **kwargs):
+            return MockChatCompletionResponse("Live reply ok")
+
+    good_client._live_client = FakeLive()
+    resp = good_client.chat_completion(messages=[{"role": "user", "content": "hi"}])
+    assert resp.choices[0].message.content == "Live reply ok"
+    assert good_client._auth_status is True
+
+
+def test_service_clean_reply_preserves_newlines():
+    """_clean_reply keeps intentional line breaks and bullets while trimming extra spaces."""
+    from src.app.service import _clean_reply
+
+    raw = "  Look around your room:  \n• 5 things you see\n\n\n• 4 things you touch  "
+    cleaned = _clean_reply(raw)
+    assert cleaned == "Look around your room:\n• 5 things you see\n\n• 4 things you touch"
+    assert _clean_reply(None) == ""
+
+
 if __name__ == "__main__":
     print("Running Hugging Face & Mock LLM test suite...")
     test_verify_hf_token_missing()
@@ -242,5 +273,11 @@ if __name__ == "__main__":
     test_get_llm_status_structure()
     print("  ✓ test_get_llm_status_structure passed")
 
-    print("\n🎉 ALL 12 Hugging Face & Mock LLM unit tests PASSED successfully!")
+    test_resilient_client_auth_state_isolated_per_instance()
+    print("  ✓ test_resilient_client_auth_state_isolated_per_instance passed")
+
+    test_service_clean_reply_preserves_newlines()
+    print("  ✓ test_service_clean_reply_preserves_newlines passed")
+
+    print("\n🎉 ALL Hugging Face & Mock LLM unit tests PASSED successfully!")
 

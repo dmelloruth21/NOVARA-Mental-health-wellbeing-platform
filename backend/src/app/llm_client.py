@@ -30,10 +30,10 @@ HF_TOKEN = os.getenv("HUGGINGFACE_TOKEN", "").strip()
 MODEL_NAME = os.getenv("HF_MODEL_NAME", "Qwen/Qwen2.5-7B-Instruct")
 MOCK_LLM_MODE = os.getenv("MOCK_LLM_MODE", "false").lower() in ("true", "1", "yes")
 
-# Global authentication & status cache
-_hf_auth_status: Optional[bool] = None  # None = unverified, True = ok, False = invalid
-_hf_auth_detail: str = "Unverified"
-_logged_status: bool = False
+
+def _is_usable_token(token: Optional[str]) -> bool:
+    """Return True if token looks configured (non-empty and not a template placeholder)."""
+    return bool(token and not token.startswith("your_") and token != "hf_your_token_here")
 
 
 # ── Mock Response Structures (OpenAI / HuggingFace compatible) ────────────────
@@ -247,9 +247,13 @@ class ResilientLLMClient:
 
     def __init__(self, model: str = MODEL_NAME, token: Optional[str] = None):
         self.model = model
-        self.token = token or HF_TOKEN
+        self.token = token if token is not None else HF_TOKEN
         self._mock_client = MockInferenceClient(model=model)
         self._live_client = None
+        # Track auth state per client instance so one bad token doesn't disable other clients
+        self._auth_status: Optional[bool] = None
+        self._auth_detail: str = "Unverified"
+        self._logged_status: bool = False
 
     def _get_live_client(self):
         if self._live_client is None:
@@ -264,10 +268,8 @@ class ResilientLLMClient:
         temperature: float = 0.7,
         **kwargs: Any,
     ) -> Any:
-        global _hf_auth_status, _hf_auth_detail, _logged_status
-
-        # If offline mock mode is forced or token is known to be bad, use mock directly
-        if MOCK_LLM_MODE or _hf_auth_status is False or not self.token or self.token.startswith("your_"):
+        # If offline mock mode is forced or this client's token is unusable/invalid, use mock directly
+        if MOCK_LLM_MODE or self._auth_status is False or not _is_usable_token(self.token):
             return self._mock_client.chat_completion(
                 messages=messages, max_tokens=max_tokens, temperature=temperature, **kwargs
             )
@@ -282,9 +284,9 @@ class ResilientLLMClient:
                 **kwargs,
             )
             # Mark auth as confirmed on successful live call
-            if _hf_auth_status is not True:
-                _hf_auth_status = True
-                _hf_auth_detail = "Authenticated & Active"
+            if self._auth_status is not True:
+                self._auth_status = True
+                self._auth_detail = "Authenticated & Active"
                 print(f"✅ [Hugging Face] Connected to live model: {self.model}")
             return resp
 
@@ -297,16 +299,16 @@ class ResilientLLMClient:
             is_403 = "403" in err_str or "Forbidden" in err_str
 
             if is_401 or is_403:
-                _hf_auth_status = False
-                _hf_auth_detail = "401 Unauthorized: Invalid or expired token"
-                if not _logged_status:
+                self._auth_status = False
+                self._auth_detail = "401 Unauthorized: Invalid or expired token"
+                if not self._logged_status:
                     print(
                         f"\n⚠️  [Hugging Face] Authentication failed: HTTP 401/403 ({err_cls}).\n"
                         f"🔄 Seamlessly falling back to Offline Mock LLM Mode for development.\n"
                         f"💡 To use live generation, update HUGGINGFACE_TOKEN in .env with a valid token.\n"
                     )
-                    _logged_status = True
-                # Fallback to mock generator for this and future requests
+                    self._logged_status = True
+                # Fallback to mock generator for this and future requests on this client
                 return self._mock_client.chat_completion(
                     messages=messages, max_tokens=max_tokens, temperature=temperature, **kwargs
                 )
@@ -327,7 +329,7 @@ def get_llm_client() -> ResilientLLMClient | MockInferenceClient:
     """Returns the singleton LLM client (live with auto-fallback or mock)."""
     global _global_client
     if _global_client is None:
-        if MOCK_LLM_MODE or not HF_TOKEN or HF_TOKEN.startswith("your_"):
+        if MOCK_LLM_MODE or not _is_usable_token(HF_TOKEN):
             print("ℹ️ [LLM] Running in Offline Mock LLM Mode.")
             _global_client = MockInferenceClient()
         else:
@@ -384,11 +386,20 @@ def verify_hf_token(token: Optional[str] = None) -> dict:
 
 def get_llm_status() -> dict:
     """Provides current operational status of the LLM pipeline."""
+    token_ok = _is_usable_token(HF_TOKEN)
+    auth_status = None
+    auth_detail = "Pending first request"
+
+    if isinstance(_global_client, ResilientLLMClient):
+        auth_status = _global_client._auth_status
+        if auth_status is not None:
+            auth_detail = _global_client._auth_detail
+
     return {
         "model_name": MODEL_NAME,
         "mock_mode_forced": MOCK_LLM_MODE,
-        "token_configured": bool(HF_TOKEN and not HF_TOKEN.startswith("your_")),
-        "auth_status": _hf_auth_detail if _hf_auth_status is not None else "Pending first request",
-        "active_mode": "mock" if (MOCK_LLM_MODE or _hf_auth_status is False or not HF_TOKEN) else "live_with_fallback",
+        "token_configured": token_ok,
+        "auth_status": auth_detail,
+        "active_mode": "mock" if (MOCK_LLM_MODE or auth_status is False or not token_ok) else "live_with_fallback",
     }
 
