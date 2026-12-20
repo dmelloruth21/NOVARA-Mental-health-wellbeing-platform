@@ -8,3 +8,5 @@ python-dotenv
 pandas
 requests
 firebase-admin
+httpx
+pytest
