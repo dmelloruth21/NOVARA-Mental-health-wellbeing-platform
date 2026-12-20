@@ -12,4 +12,4 @@ fi
 # frontend files from the 'frontend/dist' folder created during build.
 echo "🚀 Starting Novara (Serving Frontend + Backend)..."
 
-python3 -m uvicorn src.app.chat_api:app --host 0.0.0.0 --port ${PORT:-8000}
+python3 -m uvicorn src.app.chat_api:app --host 0.0.0.0 --port ${PORT:-8001}
