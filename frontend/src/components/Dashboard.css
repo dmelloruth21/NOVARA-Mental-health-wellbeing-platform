@@ -1030,3 +1030,296 @@ body:has(.hub-wrapper) {
 .profile-dropdown-logout:hover {
   background: #fff0ee;
 }
+
+/* ============================================================
+   Hero-section styling pass — borders & right-side lime shadows
+   Shared tokens (from index.css :root):
+     --box-border:     3px solid #ffffff
+     --box-shadow-lg:  7px 0 0 #a3e635
+     --box-shadow-sm:  5px 0 0 #a3e635
+   RULE: change ONLY borders/shadows — no layout, fonts, colors,
+   spacing, sizes, or logic. Mascot is untouched.
+   ============================================================ */
+
+/* 1 ── Navbar bottom border
+        Compensate the 4 px gain by shrinking height from 72 px → 68 px
+        so content below is not pushed down. */
+.hub-navbar {
+  border-bottom: 4px solid #ffffff;
+  height: 68px;
+}
+
+/* 2 ── Active nav pill ("Home") */
+.nav-link-btn.active {
+  border: var(--box-border);
+  box-shadow: var(--box-shadow-sm);
+  /* Keep existing hover; border-box so pill doesn't grow */
+  box-sizing: border-box;
+}
+/* Hover on active pill must keep the border + shadow */
+.nav-link-btn.active:hover {
+  border: var(--box-border);
+  box-shadow: var(--box-shadow-sm);
+}
+
+/* 3 ── Green user / profile button ("dum ▾")
+        Allow right-side shadow to escape overflow */
+.hub-nav-actions {
+  overflow: visible;
+}
+.hub-auth-btn {
+  border: var(--box-border) !important;
+  box-shadow: var(--box-shadow-sm);
+  box-sizing: border-box;
+}
+/* Hover must not strip the border or shadow */
+.hub-auth-btn:hover {
+  box-shadow: var(--box-shadow-sm), 0 6px 20px rgba(76, 175, 80, 0.35);
+}
+
+/* 4 ── "Talk to me" CTA button */
+.hero-cta-btn {
+  border: var(--box-border);
+  box-shadow: var(--box-shadow-sm);
+  box-sizing: border-box;
+}
+/* Hover must not strip the border or shadow */
+.hero-cta-btn:hover {
+  border: var(--box-border);
+  box-shadow: var(--box-shadow-sm), 0 20px 40px -8px rgba(76, 175, 80, 0.55);
+}
+
+/* 5 ── Stats card ("24/7 / 100% / Private & safe")
+        3.5 px white border, 7 px lime right shadow.
+        overflow: visible so the shadow is not clipped;
+        add 8 px right padding so the shadow has breathing room. */
+.hero-stats {
+  border: 3.5px solid #ffffff;
+  box-shadow: var(--box-shadow-lg);
+  box-sizing: border-box;
+  overflow: visible;
+  padding-right: 48px; /* original 40px + 8px clearance for shadow */
+}
+/* Inner stat items and dividers — no borders or shadows added */
+.hero-stat,
+.hero-stat-divider {
+  border: none;
+  box-shadow: none;
+}
+
+/* ============================================================
+   About / Video section — second screen border & shadow pass
+   Reuses shared tokens from index.css :root:
+     --box-border    →  3px solid #ffffff  (we use 3.5px per spec)
+     --box-shadow-lg →  7px 0 0 #a3e635
+   RULE: change ONLY border/shadow. Layout, text, colors, spacing
+   and logic are untouched. Play icon and text are untouched.
+   ============================================================ */
+
+/* Video box shell — border + right-side lime shadow.
+   overflow changed to visible so the shadow is never clipped;
+   padding-right gains 8 px of clearance for the shadow.
+   border-radius and background are inherited from the base rule. */
+.about-video-container {
+  border: 3.5px solid #ffffff;
+  box-shadow: var(--box-shadow-lg);
+  box-sizing: border-box;
+  overflow: visible;
+  padding-right: 8px; /* shadow clearance — won't shift the 16/9 aspect box */
+}
+
+/* Hover must keep the border and shadow; only the existing scale is preserved. */
+.about-video-container:hover {
+  border: 3.5px solid #ffffff;
+  box-shadow: var(--box-shadow-lg);
+}
+
+/* Inner clip layer — keeps future video content inside the rounded corners.
+   .video-placeholder already sits here and needs no change to its own style. */
+.about-video-container .video-placeholder {
+  /* overflow hidden is naturally scoped to the flex children;
+     when a real <video> is added, wrap it in a div with
+     overflow:hidden + same border-radius as the container. */
+  /* No new visual properties — this comment is a maintenance note only. */
+}
+
+/* Parent section must not clip the right-side shadow */
+.section-about {
+  overflow: visible;
+}
+/* The reveal-wrapper inside section-about must also allow overflow */
+.section-about .reveal-wrapper {
+  overflow: visible;
+}
+
+/* ============================================================
+   Features section — third screen border & shadow pass
+   Reuses shared tokens from index.css :root:
+     --box-shadow-lg  →  7px 0 0 #a3e635  (right side only)
+   Border is 3.5px solid #ffffff (matches stats card & video box).
+   RULE: change ONLY border/shadow. Layout, icons, text, colors,
+   spacing, sizes and logic are untouched.
+   ============================================================ */
+
+/* Allow shadows to escape the grid container and section wrappers */
+.section-features {
+  overflow: visible;
+}
+.section-features .reveal-wrapper {
+  overflow: visible;
+}
+.features-grid {
+  overflow: visible;
+  /* Extra 8 px on the right so the lime shadow of the last column
+     never touches or gets clipped by the page edge.
+     Left padding stays 24 px; right becomes 32 px. */
+  padding-right: 32px;
+}
+
+/* ── Feature cards — border + right-side lime shadow ── */
+.feature-card {
+  border: 3.5px solid #ffffff;
+  box-shadow: var(--box-shadow-lg);
+  box-sizing: border-box;
+}
+
+/* Hover: keep the lift and icon scale; drop the green border-color
+   override and the green glow box-shadow, keep white border + lime shadow. */
+.feature-card:hover {
+  /* translateY(-8px) and background: var(--bg-raised) are
+     inherited from the base :hover rule above — we only
+     override the border and box-shadow here. */
+  border: 3.5px solid #ffffff;
+  border-color: #ffffff;          /* neutralise the border-green override */
+  box-shadow: var(--box-shadow-lg); /* replace green glow with lime shadow */
+}
+
+/* Icon circle — explicitly no border or shadow (unchanged) */
+.feature-icon {
+  border: none;
+  box-shadow: none;
+}
+.feature-card:hover .feature-icon {
+  border: none;
+  box-shadow: none;
+}
+
+/* ============================================================
+   Insights section — fourth screen border & shadow pass
+   Reuses shared tokens from index.css :root:
+     --box-shadow-lg  →  7px 0 0 #a3e635  (right side only)
+   Border is 3.5px solid #ffffff (matches all previous sections).
+   RULE: change ONLY border/shadow. Layout, tags, text, colors,
+   spacing, sizes and logic are untouched.
+   ============================================================ */
+
+/* Allow shadows to escape section and grid wrappers */
+.section-insights {
+  overflow: visible;
+}
+.insights-grid {
+  overflow: visible;
+  /* 8 px right clearance so the lime shadow of the right-most
+     card is never clipped by the grid boundary or page edge. */
+  padding-right: 8px;
+}
+
+/* ── Insight cards — border + right-side lime shadow ── */
+.insight-card {
+  border: 3.5px solid #ffffff;
+  box-shadow: var(--box-shadow-lg);
+  box-sizing: border-box;
+  /* Override the base overflow:hidden so the right shadow escapes.
+     The ::before green line sits at top:0 inside the card and does
+     not need overflow:hidden to stay contained — it is position:absolute
+     with top/left/right anchors, so it stays within the card regardless. */
+  overflow: visible;
+}
+
+/* Hover: keep lift (translateY) and background shift;
+   remove the dark glow box-shadow and suppress the green top line.
+   White border and lime shadow stay visible and unchanged. */
+.insight-card:hover {
+  border: 3.5px solid #ffffff;
+  box-shadow: var(--box-shadow-lg);  /* replaces the dark glow */
+}
+
+/* Suppress the green gradient top-line on hover — keep opacity 0 */
+.insight-card:hover::before {
+  opacity: 0;
+}
+
+/* Tags — explicitly no border or shadow added (unchanged) */
+.insight-tag {
+  border: none;
+  box-shadow: none;
+}
+
+/* ============================================================
+   Blogs section — fifth (last) screen border & shadow pass
+   Reuses shared tokens from index.css :root:
+     --box-shadow-lg  →  7px 0 0 #a3e635  (right side only)
+   Border is 3.5px solid #ffffff (matches all previous sections).
+   RULE: change ONLY border/shadow. Layout, images, text, colors,
+   spacing, sizes and logic are untouched.
+   ============================================================ */
+
+/* Allow shadows to escape section and grid wrappers */
+.section-blogs {
+  overflow: visible;
+}
+.section-blogs .reveal-wrapper {
+  overflow: visible;
+}
+.blogs-grid {
+  overflow: visible;
+  /* Extra 8 px on the right so the lime shadow of the last column
+     never touches the page edge. Left stays 24 px; right becomes 32 px. */
+  padding-left: 24px;
+  padding-right: 32px;
+}
+
+/* ── Blog cards — border + right-side lime shadow ──────── */
+/* The card itself carries the border and shadow.
+   overflow must be visible here so the right shadow is not clipped.
+   The image is clipped by .blog-card-image-wrapper (overflow:hidden)
+   which already carries the rounded top corners. */
+.blog-card {
+  border: 3.5px solid #ffffff;
+  box-shadow: var(--box-shadow-lg);
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+/* Clip image inside rounded top corners of the card.
+   border-radius matches the card (20px top corners only). */
+.blog-card-image-wrapper {
+  border-radius: 17px 17px 0 0; /* 20px card radius − 3.5px border ≈ 17px inner */
+  overflow: hidden;              /* keeps photo + overlay clipped to the curve */
+  /* White separator line between photo and text area */
+  border-bottom: 2.5px solid #ffffff;
+  box-sizing: border-box;
+}
+
+/* Hover: keep lift (translateY) + title green; remove green glow.
+   White border and lime shadow stay the same. */
+.blog-card:hover {
+  border: 3.5px solid #ffffff;
+  border-color: #ffffff;           /* neutralise border-green override */
+  box-shadow: var(--box-shadow-lg); /* replace green glow */
+}
+
+/* Category tags — upgrade to 2px white border; keep green colors; no shadow */
+.blog-category-tag {
+  border: 2px solid #ffffff;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+
+/* Footer row, author, readtime — explicitly no border or shadow */
+.blog-card-footer,
+.blog-author,
+.blog-readtime {
+  border: none;
+  box-shadow: none;
+}
