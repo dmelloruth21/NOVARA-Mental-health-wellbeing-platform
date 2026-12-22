@@ -65,17 +65,24 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
   });
 
   useEffect(() => {
+    const applyMockProfileFallback = () => {
+      const mockProfile = localStorage.getItem('mockProfile');
+      if (!mockProfile) return;
+      try {
+        const data = JSON.parse(mockProfile);
+        setProfile({
+          nickname: data.nickname || 'Friend',
+          gender: data.gender || 'Prefer not to say',
+          answers: data.answers || {}
+        });
+      } catch {
+        // Ignore malformed localStorage entry
+      }
+    };
+
     const fetchProfile = async () => {
       if (!authToken) {
-        const mockProfile = localStorage.getItem('mockProfile');
-        if (mockProfile) {
-          const data = JSON.parse(mockProfile);
-          setProfile({
-            nickname: data.nickname || 'Friend',
-            gender: data.gender || 'Prefer not to say',
-            answers: data.answers || {}
-          });
-        }
+        applyMockProfileFallback();
         return;
       }
       try {
@@ -84,22 +91,18 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
         });
         if (res.ok) {
           const data = await res.json();
-          console.log('📊 Profile data received from backend:', data);
           setProfile({
             nickname: data.nickname || data.name || 'Friend',
             gender: data.gender || 'Prefer not to say',
             answers: data.answers || {}
           });
-          console.log('✅ Profile state updated:', {
-            nickname: data.nickname || data.name || 'Friend',
-            gender: data.gender || 'Prefer not to say'
-          });
         } else {
           console.error('❌ Failed to fetch profile, status:', res.status);
+          applyMockProfileFallback();
         }
       } catch (err) {
         console.error('❌ Profile fetch error:', err);
-        console.warn("Operating in mock mode.");
+        applyMockProfileFallback();
       }
     };
     fetchProfile();
@@ -453,32 +456,26 @@ export default function Dashboard({ authToken, currentUser, onLogout }) {
       {/* ──────── INSIGHTS SECTION ──────── */}
       <section id="section-insights" className="hub-section section-insights">
         <div ref={insightsRef} className={`reveal-wrapper ${insightsVisible ? 'revealed' : ''}`}>
-          <div className="section-label">Personalized for You</div>
+          <div className="section-label">Daily Wellness</div>
           <h2 className="section-title">Your Wellness Insights</h2>
-          <p className="section-sub">Curated based on your onboarding answers</p>
+          <p className="section-sub">Simple, science-backed habits to support your mind and college routine</p>
 
           <div className="insights-grid">
-            {profile.answers[1] && profile.answers[1].choice === 'Yes' && (
-              <div className="insight-card">
-                <span className="insight-tag tag-amber">Energy</span>
-                <h3>Boost Your Vitality</h3>
-                <p>Since you've been feeling low on energy, try micro-movements — a 5-minute walk every hour can dramatically lift your mood and energy levels.</p>
-              </div>
-            )}
-            {profile.answers[5] && profile.answers[5].choice === 'Yes' && (
-              <div className="insight-card">
-                <span className="insight-tag tag-red">Compassion</span>
-                <h3>Quiet Your Inner Critic</h3>
-                <p>Practice the <em>Self-Compassion Pause</em>: treat yourself with the exact same kindness you would show a dear friend in this moment.</p>
-              </div>
-            )}
-            {profile.answers[6] && profile.answers[6].choice === 'Yes' && (
-              <div className="insight-card">
-                <span className="insight-tag tag-blue">Mindfulness</span>
-                <h3>Break Rumination Loops</h3>
-                <p>For looping overthinking, try <em>Cognitive Shifting</em>: write the thoughts down, close the journal, then do a brief physical task to reset.</p>
-              </div>
-            )}
+            <div className="insight-card">
+              <span className="insight-tag tag-amber">Energy</span>
+              <h3>Boost Your Vitality</h3>
+              <p>When you're feeling low on energy, try micro-movements — a 5-minute walk every hour can dramatically lift your mood and energy levels.</p>
+            </div>
+            <div className="insight-card">
+              <span className="insight-tag tag-red">Compassion</span>
+              <h3>Quiet Your Inner Critic</h3>
+              <p>Practice the <em>Self-Compassion Pause</em>: treat yourself with the exact same kindness you would show a dear friend in this moment.</p>
+            </div>
+            <div className="insight-card">
+              <span className="insight-tag tag-blue">Mindfulness</span>
+              <h3>Break Rumination Loops</h3>
+              <p>For looping overthinking, try <em>Cognitive Shifting</em>: write the thoughts down, close the journal, then do a brief physical task to reset.</p>
+            </div>
             <div className="insight-card">
               <span className="insight-tag tag-green">Rest</span>
               <h3>Improve Your Sleep Rhythm</h3>
