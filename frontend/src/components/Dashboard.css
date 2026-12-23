@@ -1323,3 +1323,73 @@ body:has(.hub-wrapper) {
   border: none;
   box-shadow: none;
 }
+
+/* ============================================================
+   Insights grid — 6-column "brick" layout
+   Row 1: cards 1-3 each span 2 of 6 columns  → fills the row
+   Row 2: card 4 starts at col 2, card 5 at col 4 → sit in the gaps
+   ============================================================ */
+
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 27px;
+  /* Match the Blogs to Read grid padding (32 px each side) */
+  padding-left: 32px;
+  padding-right: 32px; /* +8 px clearance already included for lime shadow */
+  /* Remove the old max-width cap so the grid fills the section */
+  max-width: none;
+  width: 100%;
+  align-items: stretch;
+}
+
+/* Row 1 — cards 1, 2, 3: each span 2 columns */
+.insight-card:nth-child(1),
+.insight-card:nth-child(2),
+.insight-card:nth-child(3) {
+  grid-column: span 2;
+}
+
+/* Row 2 — card 4: columns 2–3 (centred under gap between col 1 and col 3) */
+.insight-card:nth-child(4) {
+  grid-column: 2 / span 2;
+}
+
+/* Row 2 — card 5: columns 4–5 (centred under gap between col 3 and col 5) */
+.insight-card:nth-child(5) {
+  grid-column: 4 / span 2;
+}
+
+/* ── Responsive breakpoints ─────────────────────────────── */
+
+/* ≤ 1000 px → 2-column layout, all cards span 1, no offsets */
+@media (max-width: 1000px) {
+  .insights-grid {
+    grid-template-columns: repeat(2, 1fr);
+    padding-left: 24px;
+    padding-right: 32px;
+  }
+  .insight-card:nth-child(1),
+  .insight-card:nth-child(2),
+  .insight-card:nth-child(3),
+  .insight-card:nth-child(4),
+  .insight-card:nth-child(5) {
+    grid-column: span 1;
+  }
+}
+
+/* ≤ 640 px → 1-column layout */
+@media (max-width: 640px) {
+  .insights-grid {
+    grid-template-columns: 1fr;
+    padding-left: 16px;
+    padding-right: 24px;
+  }
+  .insight-card:nth-child(1),
+  .insight-card:nth-child(2),
+  .insight-card:nth-child(3),
+  .insight-card:nth-child(4),
+  .insight-card:nth-child(5) {
+    grid-column: span 1;
+  }
+}
